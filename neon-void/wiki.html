@@ -160,7 +160,7 @@
 <nav class="nav">
   <div class="inner">
     <span class="brand">NEON&nbsp;VOID</span>
-    <a class="link" href="index.html">▶ 플레이</a>
+    <a class="link" href="index.html?lang=ko">▶ 플레이</a>
     <a class="link" href="#controls">조작</a>
     <a class="link" href="#enemies">적 기체</a>
     <a class="link" href="#shots">적탄</a>
@@ -168,6 +168,7 @@
     <a class="link" href="#items">아이템</a>
     <a class="link" href="#strategy">공략</a>
     <a class="link" href="../">← 홈</a>
+    <a class="link" href="wiki.en.html">English</a>
   </div>
 </nav>
 
@@ -444,7 +445,7 @@ ITEM_GROUPS.forEach(g=>{
 const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.12});
 document.querySelectorAll('.reveal').forEach(n=>io.observe(n));
 
-const links=[...document.querySelectorAll('.nav a.link')];
+const links=[...document.querySelectorAll('.nav a.link[href^="#"]')];
 const secs=links.map(l=>document.querySelector(l.getAttribute('href')));
 const spy=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){
   const id='#'+e.target.id; links.forEach(l=>l.classList.toggle('active',l.getAttribute('href')===id));

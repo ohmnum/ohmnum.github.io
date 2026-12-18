@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON VOID // Fleet Database</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#06070f; --void2:#0a0d1b; --panel:rgba(14,20,40,.66);
+    --ink:#d4e2ff; --dim:#7e8cb4; --faint:#566189;
+    --cyan:#22e7ff; --magenta:#ff2e93; --amber:#ffcc33;
+    --line:rgba(120,160,255,.16); --line2:rgba(120,160,255,.30);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{
+    margin:0; background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(255,46,147,.10), transparent 60%),
+      radial-gradient(1000px 600px at -10% 20%, rgba(34,231,255,.10), transparent 55%),
+      var(--void);
+    color:var(--ink); font-family:'Share Tech Mono',monospace; line-height:1.6;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  /* CRT scanlines */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.16) 2px 3px);
+    mix-blend-mode:multiply;opacity:.5}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+  h1,h2,h3,.eyebrow,.nav a,.tag{font-family:'Orbitron',sans-serif}
+
+  /* ---------- top nav ---------- */
+  .nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);
+    background:linear-gradient(180deg,rgba(6,7,15,.92),rgba(6,7,15,.7));
+    border-bottom:1px solid var(--line)}
+  .nav .inner{display:flex;align-items:center;gap:18px;max-width:1040px;margin:0 auto;padding:11px 20px;overflow-x:auto;scrollbar-width:none}
+  .nav .inner::-webkit-scrollbar{display:none}
+  .brand{font-weight:900;letter-spacing:.18em;font-size:15px;white-space:nowrap;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .nav a.link{font-size:12px;letter-spacing:.14em;color:var(--dim);white-space:nowrap;padding:6px 2px;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+  .nav a.link:hover{color:var(--ink)}
+  .nav a.link.active{color:var(--cyan);border-color:var(--cyan)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:70px 0 46px;position:relative}
+  .boot{font-size:12px;color:var(--cyan);letter-spacing:.2em;margin-bottom:16px;opacity:.85}
+  .boot .blink{animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.blink{animation:none}}
+  h1.title{font-size:clamp(42px,9vw,96px);font-weight:900;line-height:.96;margin:0;letter-spacing:.02em;
+    background:linear-gradient(180deg,#fff,var(--cyan) 55%,#1a8fb0);-webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 50px rgba(34,231,255,.25)}
+  h1.title .v{background:linear-gradient(180deg,#fff,var(--magenta) 55%,#9c1059);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{margin-top:14px;color:var(--dim);max-width:620px;font-size:15px}
+  .readout{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+  .chip{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.12em;padding:7px 13px;border:1px solid var(--line2);border-radius:2px;color:var(--ink);background:rgba(34,231,255,.05)}
+  .chip b{color:var(--amber)}
+
+  /* ---------- sections ---------- */
+  section{padding:54px 0;border-top:1px solid var(--line)}
+  .eyebrow{font-size:12px;letter-spacing:.28em;color:var(--magenta);display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--magenta)}
+  h2{font-size:clamp(24px,4vw,34px);font-weight:700;margin:0 0 6px;letter-spacing:.04em}
+  .lead{color:var(--dim);max-width:680px;margin:0 0 28px;font-size:14px}
+
+  /* reveal */
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+
+  /* ---------- cards grid ---------- */
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g4{grid-template-columns:repeat(2,1fr)}
+  @media(min-width:720px){.g4{grid-template-columns:repeat(4,1fr)}}
+  @media(max-width:560px){.g2{grid-template-columns:1fr}}
+
+  .card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;
+    transition:transform .2s,border-color .2s,box-shadow .2s;overflow:hidden}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--cyan));opacity:.9}
+  .card:hover{transform:translateY(-3px);border-color:var(--line2);box-shadow:0 10px 34px rgba(0,0,0,.4),0 0 24px -8px var(--accent,var(--cyan))}
+
+  /* enemy card */
+  .ec{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start}
+  .ec .svgbox{width:64px;height:64px;color:var(--accent);filter:drop-shadow(0 0 8px var(--accent))}
+  .ec .svgbox svg{width:100%;height:100%;display:block}
+  .ename{font-family:'Orbitron',sans-serif;font-weight:700;font-size:16px;letter-spacing:.03em}
+  .ekr{color:var(--accent);font-size:12px;letter-spacing:.1em;margin-top:1px}
+  .edesc{font-size:13px;color:var(--ink);margin:9px 0 11px}
+  .stats{display:flex;flex-wrap:wrap;gap:6px}
+  .stat{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.06em;color:var(--dim);
+    border:1px solid var(--line);border-radius:2px;padding:3px 7px}
+  .stat b{color:var(--ink);font-weight:700}
+  .threat{display:inline-flex;gap:3px;margin-top:11px;align-items:center}
+  .threat .lbl{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.1em;color:var(--faint);margin-right:6px}
+  .pip{width:9px;height:9px;border-radius:1px;background:rgba(255,255,255,.12)}
+  .pip.on{background:var(--accent);box-shadow:0 0 7px var(--accent)}
+  .wpn-tag{display:inline-block;font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.08em;padding:2px 7px;border-radius:2px;margin-top:10px}
+
+  /* projectile cards */
+  .pc{text-align:left}
+  .pc .dot{width:30px;height:30px;border-radius:50%;background:var(--accent);box-shadow:0 0 18px var(--accent),0 0 4px #fff inset;margin-bottom:12px}
+  .pc h3{font-size:15px;margin:0 0 2px;font-family:'Orbitron',sans-serif;letter-spacing:.03em}
+  .pc .kr{color:var(--accent);font-size:11px;letter-spacing:.1em}
+  .pc p{font-size:13px;color:var(--dim);margin:9px 0 0}
+  .pc .dodge{margin-top:10px;font-size:12px;color:var(--ink);border-top:1px dashed var(--line);padding-top:9px}
+  .pc .dodge b{color:var(--amber);font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.1em}
+
+  /* boss card */
+  .bc{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:start}
+  .bc .svgbox{width:84px;height:84px;color:var(--accent);filter:drop-shadow(0 0 12px var(--accent))}
+  .bc .svgbox svg{width:100%;height:100%}
+  .bstage{font-family:'Orbitron',sans-serif;font-weight:900;font-size:12px;letter-spacing:.18em;color:var(--accent)}
+  .bname{font-family:'Orbitron',sans-serif;font-weight:900;font-size:22px;letter-spacing:.04em;margin:1px 0 0}
+  .bhp{font-size:11px;color:var(--faint);letter-spacing:.1em;margin-top:3px}
+  .bpat{margin:12px 0 0;font-size:13px;color:var(--ink)}
+  .bpat li{margin:4px 0}
+  .btip{margin-top:11px;font-size:12px;color:var(--dim);border-left:2px solid var(--accent);padding-left:11px}
+  .btip b{color:var(--amber);font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.1em}
+
+  /* item table */
+  .itemgroup{margin-bottom:26px}
+  .grouphd{font-family:'Orbitron',sans-serif;font-size:13px;letter-spacing:.16em;color:var(--accent);margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .grouphd::after{content:"";flex:1;height:1px;background:var(--line)}
+  .items{display:grid;gap:9px;grid-template-columns:1fr}
+  @media(min-width:640px){.items{grid-template-columns:1fr 1fr}}
+  .item{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:5px;padding:10px 13px;transition:border-color .2s,transform .15s}
+  .item:hover{border-color:var(--line2);transform:translateX(3px)}
+  .item .ico{width:38px;height:38px;display:grid;place-items:center;font-size:21px;border-radius:5px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .item .nm{font-family:'Orbitron',sans-serif;font-weight:700;font-size:13px;letter-spacing:.02em}
+  .item .ef{font-size:12px;color:var(--dim);margin-top:1px}
+
+  /* controls + strategy */
+  .ctrl{display:grid;gap:12px;grid-template-columns:1fr}
+  @media(min-width:640px){.ctrl{grid-template-columns:1fr 1fr}}
+  .panelbox{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+  .panelbox h3{font-family:'Orbitron',sans-serif;font-size:14px;letter-spacing:.1em;margin:0 0 12px;color:var(--cyan)}
+  .kv{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--dim)}
+  .key{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:.06em;color:var(--ink);border:1px solid var(--line2);border-radius:3px;padding:2px 8px;background:rgba(34,231,255,.06)}
+  .tips{display:grid;gap:11px;grid-template-columns:1fr}
+  @media(min-width:640px){.tips{grid-template-columns:1fr 1fr}}
+  .tip{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:15px;font-size:13px;color:var(--ink)}
+  .tip .n{font-family:'Orbitron',sans-serif;font-weight:900;color:var(--magenta);font-size:13px;letter-spacing:.1em;margin-bottom:7px}
+  .tip b{color:var(--amber)}
+
+  footer{padding:40px 0 70px;border-top:1px solid var(--line);color:var(--faint);font-size:12px;text-align:center;letter-spacing:.08em}
+  .note{font-size:12px;color:var(--faint);margin-top:18px;letter-spacing:.04em}
+  ::selection{background:var(--magenta);color:#fff}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="inner">
+    <span class="brand">NEON&nbsp;VOID</span>
+    <a class="link" href="index.html?lang=en">▶ Play</a>
+    <a class="link" href="#controls">Controls</a>
+    <a class="link" href="#enemies">Hostiles</a>
+    <a class="link" href="#shots">Projectiles</a>
+    <a class="link" href="#bosses">Bosses</a>
+    <a class="link" href="#items">Items</a>
+    <a class="link" href="#strategy">Doctrine</a>
+    <a class="link" href="../">← Home</a>
+    <a class="link" href="wiki.html">한국어</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="boot">&gt; FLEET COMBAT COMPUTER · database loaded<span class="blink"> ▮</span></div>
+    <h1 class="title">NEON <span class="v">VOID</span></h1>
+    <p class="sub">Break through 25 stages and clear the Void. This document is the classified Codex of every hostile, projectile type, Boss and upgrade module scanned by the ship's combat computer.</p>
+    <div class="readout">
+      <span class="chip">Hostiles <b>10 types</b></span>
+      <span class="chip">Projectiles <b>4 types</b></span>
+      <span class="chip">Bosses <b>5 units</b></span>
+      <span class="chip">Upgrade modules <b>20 types</b></span>
+      <span class="chip">Objective <b>STAGE 25 / ALL CLEAR</b></span>
+    </div>
+  </div>
+</header>
+
+<!-- CONTROLS -->
+<section id="controls">
+  <div class="wrap reveal">
+    <div class="eyebrow">SECTION 01</div>
+    <h2>Controls / CONTROLS</h2>
+    <p class="lead">On PC it plays like a twin-stick shooter: move with the keyboard, aim with the mouse. On mobile, dual virtual joysticks appear automatically.</p>
+    <div class="ctrl">
+      <div class="panelbox">
+        <h3>⌨ PC</h3>
+        <div class="kv"><span class="k">Move</span><span><span class="key">W A S D</span> / <span class="key">Arrow keys</span></span></div>
+        <div class="kv"><span class="k">Aim</span><span class="key">Mouse</span></div>
+        <div class="kv"><span class="k">Fire</span><span>Auto-fire toward aim direction</span></div>
+        <div class="kv"><span class="k">Pause</span><span class="key">ESC / P</span></div>
+      </div>
+      <div class="panelbox">
+        <h3>📱 Mobile</h3>
+        <div class="kv"><span class="k">Left stick (cyan)</span><span>Move</span></div>
+        <div class="kv"><span class="k">Right stick (magenta)</span><span>Aim + auto-fire</span></div>
+        <div class="kv"><span class="k">When hit</span><span>1.1 s invulnerability + red screen warning</span></div>
+        <div class="kv"><span class="k">Tip</span><span>The screen is shown in a fixed-ratio box</span></div>
+      </div>
+    </div>
+    <p class="note">Note: The Hull glides with inertia and cannot stop instantly, so start dodging a beat early.</p>
+  </div>
+</section>
+
+<!-- ENEMIES -->
+<section id="enemies">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">SECTION 02</div>
+      <h2>Hostiles / HOSTILES</h2>
+      <p class="lead">Every craft differs in shape, movement pattern and armament. Listed HP is the base value and rises by about 10% each stage. Tell craft apart by color.</p>
+    </div>
+    <div id="enemyGrid" class="grid g2"></div>
+  </div>
+</section>
+
+<!-- PROJECTILES -->
+<section id="shots">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">SECTION 03</div>
+      <h2>Projectiles / PROJECTILES</h2>
+      <p class="lead">Incoming rounds are told apart by color. Change your evasion pattern based on color alone.</p>
+    </div>
+    <div id="shotGrid" class="grid g4"></div>
+  </div>
+</section>
+
+<!-- BOSSES -->
+<section id="bosses">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">SECTION 04</div>
+      <h2>Bosses / WARDENS</h2>
+      <p class="lead">One at each of stages 5, 10, 15, 20 and 25. Later Bosses combine patterns and grow tougher.</p>
+    </div>
+    <div id="bossGrid" class="grid" style="gap:14px"></div>
+  </div>
+</section>
+
+<!-- ITEMS -->
+<section id="items">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">SECTION 05</div>
+      <h2>Upgrade Modules / UPGRADES</h2>
+      <p class="lead">Dropped on kills and Boss defeats. All are <b style="color:var(--amber)">permanent and stackable</b> — the more copies you collect in a run, the stronger you get.</p>
+    </div>
+    <div id="itemWrap" class="reveal"></div>
+  </div>
+</section>
+
+<!-- STRATEGY -->
+<section id="strategy">
+  <div class="wrap reveal">
+    <div class="eyebrow">SECTION 06</div>
+    <h2>Doctrine / DOCTRINE</h2>
+    <p class="lead">Survive, grow your score, and clear 25.</p>
+    <div class="tips">
+      <div class="tip"><div class="n">01 · Keep moving</div>Homing Missiles lose their lock over time. Don't flee in a straight line; <b>turn sideways</b> to shake them. Stand still and a Charger's Charge Beam will pierce you.</div>
+      <div class="tip"><div class="n">02 · Read the aim line</div>When Charger, Sentinel and Overmind <b>charge up, a thin line</b> appears first. Step out of that line and the beam misses.</div>
+      <div class="tip"><div class="n">03 · Ignore the Brute</div>The Brute is a tank that never fires. Don't bother grinding it down; <b>let it drift past</b>. Stage progress fills by kill count, so clear weaker enemies first.</div>
+      <div class="tip"><div class="n">04 · Score with combos</div>Chain kills without a break and the multiplier climbs to <b>5x</b>. Stack it with Score Amp and your score explodes.</div>
+      <div class="tip"><div class="n">05 · Pierce + Frag</div>Piercing Rounds punch through lined-up enemies in one pass, and Fragmenter adds <b>fragment rounds on kill</b>. The core of a mob-clearing build.</div>
+      <div class="tip"><div class="n">06 · Shield + Vampire</div>Energy Shield blocks one hit and recharges. Add healing from Vampire Core and your <b>long-fight survivability</b> jumps sharply.</div>
+      <div class="tip"><div class="n">07 · Beware the Splitter</div>When a Splitter dies it <b>splits</b> into 2 Seekers. When the barrage is dense, deliberately deal with it later.</div>
+      <div class="tip"><div class="n">08 · Overmind (STAGE 25)</div>The final Boss <b>cycles</b> through spread, homing, Charge Beam and summon. The threat changes the moment the phase changes, so memorize the pattern and break it one cycle at a time.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap">
+  NEON VOID · FLEET DATABASE — All scan data reflects actual in-game values. Good luck clearing it, pilot.
+</footer>
+
+<script>
+/* ---------- SVG silhouettes (match in-game mesh shapes) ---------- */
+// cute eye that matches the in-game look: white sclera + colored iris + round pupil + catch-light
+const EYE=(cx,cy,r,ir)=>`<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#eef3ff"/><circle cx="${cx}" cy="${cy}" r="${r*0.72}" fill="${ir}"/><circle cx="${cx}" cy="${cy}" r="${r*0.42}" fill="#0a0a12"/><circle cx="${cx-r*0.22}" cy="${cy-r*0.24}" r="${r*0.17}" fill="#fff"/></g>`;
+const RED='#ff3a3a';
+const SVG={
+ seeker:`<svg viewBox="0 0 64 64"><polygon points="32,58 21,16 32,27 43,16" fill="currentColor"/>${EYE(32,24,5,'#66eaff')}</svg>`,
+ gunner:`<svg viewBox="0 0 64 64"><rect x="6" y="29" width="52" height="6" rx="2" fill="currentColor"/><polygon points="32,14 48,32 32,50 16,32" fill="currentColor"/>${EYE(32,37,5,'#ffcc33')}</svg>`,
+ striker:`<svg viewBox="0 0 64 64"><g transform="rotate(18 32 32)"><polygon points="32,58 26,12 32,22 38,12" fill="currentColor"/><rect x="14" y="30" width="36" height="4" rx="2" fill="currentColor"/>${EYE(28,28,3.4,'#ffd24a')}${EYE(36,28,3.4,'#ffd24a')}</g></svg>`,
+ missiler:`<svg viewBox="0 0 64 64"><rect x="22" y="18" width="20" height="28" rx="3" fill="currentColor"/><rect x="11" y="22" width="8" height="22" rx="3" fill="currentColor"/><rect x="45" y="22" width="8" height="22" rx="3" fill="currentColor"/>${EYE(28,30,4,'#c9a3ff')}${EYE(37,30,4,'#c9a3ff')}</svg>`,
+ charger:`<svg viewBox="0 0 64 64"><polygon points="32,8 54,20 54,44 32,56 10,44 10,20" fill="currentColor" opacity=".85"/>${EYE(32,32,7,'#ffee66')}</svg>`,
+ brute:`<svg viewBox="0 0 64 64"><polygon points="32,6 44,12 56,26 50,40 40,56 24,54 10,42 8,24 18,12" fill="currentColor"/>${EYE(26,30,4.6,'#8fe0d8')}${EYE(39,30,4.6,'#8fe0d8')}</svg>`,
+ weaver:`<svg viewBox="0 0 64 64"><rect x="4" y="30" width="56" height="4" rx="2" fill="currentColor"/><polygon points="32,16 48,32 32,48 16,32" fill="currentColor"/>${EYE(27,32,3.4,'#ff9ecb')}${EYE(37,32,3.4,'#ff9ecb')}</svg>`,
+ splitter:`<svg viewBox="0 0 64 64"><path d="M30 12 A20 20 0 0 0 30 52 Z" fill="currentColor"/><path d="M34 12 A20 20 0 0 1 34 52 Z" fill="currentColor"/><rect x="31" y="10" width="2" height="44" fill="#06070f"/>${EYE(23,32,3.2,'#8fd0ff')}${EYE(41,32,3.2,'#8fd0ff')}</svg>`,
+ turret:`<svg viewBox="0 0 64 64"><rect x="12" y="40" width="40" height="12" rx="3" fill="currentColor"/><path d="M18 40 A14 14 0 0 1 46 40 Z" fill="currentColor"/><rect x="26" y="14" width="4" height="22" fill="currentColor"/><rect x="34" y="14" width="4" height="22" fill="currentColor"/>${EYE(27,31,3.4,'#9be89b')}${EYE(37,31,3.4,'#9be89b')}</svg>`,
+ phantom:`<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="none" stroke="currentColor" stroke-width="2" opacity=".6"/><polygon points="32,54 20,18 32,28 44,18" fill="currentColor"/>${EYE(27,32,3.2,'#9be7ff')}${EYE(37,32,3.2,'#9be7ff')}</svg>`
+};
+const BSVG={
+ dread:`<svg viewBox="0 0 80 80"><ellipse cx="40" cy="40" rx="30" ry="18" fill="currentColor" opacity=".85"/><polygon points="10,40 0,30 0,50" fill="currentColor"/><polygon points="70,40 80,30 80,50" fill="currentColor"/>${EYE(33,40,5,'#59e0ff')}${EYE(47,40,5,'#59e0ff')}</svg>`,
+ hydra:`<svg viewBox="0 0 80 80"><g fill="currentColor"><polygon points="40,46 14,16 22,18"/><polygon points="40,46 28,10 36,14"/><polygon points="40,46 52,10 44,14"/><polygon points="40,46 66,16 58,18"/><polygon points="40,46 40,8 46,16"/></g><circle cx="40" cy="46" r="16" fill="currentColor"/>${EYE(34,45,4.4,'#59e0ff')}${EYE(46,45,4.4,'#59e0ff')}</svg>`,
+ sentinel:`<svg viewBox="0 0 80 80"><rect x="10" y="34" width="60" height="12" rx="3" fill="currentColor"/><circle cx="14" cy="40" r="11" fill="currentColor"/><circle cx="66" cy="40" r="11" fill="currentColor"/>${EYE(33,40,4.4,'#59e0ff')}${EYE(47,40,4.4,'#59e0ff')}</svg>`,
+ swarm:`<svg viewBox="0 0 80 80"><ellipse cx="40" cy="40" rx="32" ry="11" fill="none" stroke="currentColor" stroke-width="3" opacity=".7"/><circle cx="40" cy="40" r="16" fill="currentColor"/>${EYE(34,40,4.4,'#59e0ff')}${EYE(46,40,4.4,'#59e0ff')}</svg>`,
+ overmind:`<svg viewBox="0 0 80 80"><ellipse cx="40" cy="40" rx="30" ry="12" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".75"/><ellipse cx="40" cy="40" rx="22" ry="26" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".55" transform="rotate(35 40 40)"/><circle cx="40" cy="40" r="14" fill="currentColor"/>${EYE(34,40,4.4,'#59e0ff')}${EYE(46,40,4.4,'#59e0ff')}</svg>`
+};
+const hex=n=>'#'+n.toString(16).padStart(6,'0');
+
+/* ---------- enemy data (from game EDEF) ---------- */
+const SPD={0.5:'Slow',0.55:'Slow',0.7:'Slow',0.8:'Normal',0.85:'Normal',0.95:'Normal',1.15:'Fast',1.2:'Fast',1.3:'Fast',1.5:'Very fast'};
+const WPN={null:['—','Unarmed','#7e8cb4'],laser:['Standard Laser','Aimed fire','#ff3355'],fast:['Rapid Laser','High-speed direct fire','#ffe23a'],
+  homing:['Homing Missile','Tracking missile','#9b6bff'],charge:['Charge Beam','Charge then fire','#6effff'],laser3:['Triple Laser','3-way spread','#ff3355'],spread3:['Triple Rapid Shot','3-way high speed','#ffe23a']};
+const ENEMIES=[
+ {id:'seeker',  name:'SEEKER',  kr:'Rammer',     hp:2,  col:0x22e7ff, spd:1.5,  wpn:null,    threat:2, desc:'An unarmed kamikaze that charges straight in. Weak and fast. Clear it before it hits.'},
+ {id:'gunner',  name:'GUNNER',  kr:'Fighter',     hp:3,  col:0xff7ab0, spd:0.95, wpn:'laser', threat:2, desc:'A standard fighter that weaves side to side firing Standard Lasers.'},
+ {id:'striker', name:'STRIKER', kr:'Strafer',hp:3, col:0xffe23a, spd:1.2,  wpn:'fast',  threat:3, desc:'Strafes quickly sideways, firing Rapid Lasers in straight lines. Short reaction time.'},
+ {id:'missiler',name:'MISSILER',kr:'Launcher', hp:4,  col:0x9b6bff, spd:0.8,  wpn:'homing',threat:3, desc:'Fires Homing Missiles. Stay still and they follow you; turn sideways to shake them.'},
+ {id:'charger', name:'CHARGER', kr:'Beam Charger',     hp:7,  col:0xff5a3c, spd:0.5,  wpn:'charge',threat:4, desc:'Slowly takes position, charges, then fires an ultra-fast beam. Watch the aim line and step aside.'},
+ {id:'brute',   name:'BRUTE',   kr:'Tank',   hp:18, col:0x6a6480, spd:0.7,  wpn:null,    threat:3, desc:'A huge tank that never fires. Slow, but it rams you. Evading is more efficient than grinding it down.'},
+ {id:'weaver',  name:'WEAVER',  kr:'Zigzagger',     hp:2,  col:0x49e0c0, spd:1.15, wpn:'laser3',threat:3, desc:'Flies in a zigzag, firing a spread of Triple Lasers. Low HP.'},
+ {id:'splitter',name:'SPLITTER',kr:'Divider', hp:5,  col:0xffae5a, spd:0.85, wpn:null,    threat:3, desc:'Splits into 2 Seekers on death. Deal with it later when the screen is busy.'},
+ {id:'turret',  name:'TURRET',  kr:'Fixed Gun',     hp:11, col:0xff9a3c, spd:0.55, wpn:'spread3',threat:4,desc:'A sturdy fixed emplacement. Periodically sprays 3-way rapid shots.'},
+ {id:'phantom', name:'PHANTOM', kr:'Phantom Dasher',     hp:3,  col:0xc06bff, spd:1.3,  wpn:'homing',threat:4, desc:'Closes distance with instant dashes while firing Homing Missiles. An evasive target that is hard to aim at.'}
+];
+
+const SHOTS=[
+ {name:'Standard Laser', kr:'STANDARD', col:'#ff3355', desc:'The basic round, fired straight at the player. Normal speed.', dodge:'It targets your position at the moment of firing. Sidestep one lane and it misses.'},
+ {name:'Homing Missile', kr:'HOMING', col:'#9b6bff', desc:'A missile that tracks the player briefly. Its tracking weakens over time.', dodge:'Don't flee in a straight line. Turn perpendicular to its heading to shake it.'},
+ {name:'Rapid Laser', kr:'RAPID', col:'#ffe23a', desc:'A direct-fire round much faster than the standard. Little time to react.', dodge:'Spot the shooter early and stay out of its line. Once you see the shot, it's too late.'},
+ {name:'Charge Beam', kr:'CHARGE BEAM', col:'#6effff', desc:'An ultra-fast beam fired after charging. An aim line appears before it fires.', dodge:'When the warning line appears, step sideways out of it. Stand still and you take a direct hit.'}
+];
+
+const BOSSES=[
+ {id:'dread', stage:5, name:'DREADNOUGHT', col:0xff2e93, hp:70,
+  pat:['5-way horizontal volley','Standard Laser + left-right spread shots','Vertical falling barrage','Charge Beam snipe'],
+  tip:'Horizontal and vertical barrages alternate. Dodge vertical barrages left or right, and step to the side of the Charge Beam aim line.'},
+ {id:'hydra', stage:10, name:'HYDRA', col:0x9b6bff, hp:115,
+  pat:['Homing Missile fan volley','Vertical rapid-shot rain','Flanking Homing Missiles from both sides','Charge Beam'],
+  tip:'Shake Homing Missiles by turning perpendicular to their heading. Pass through vertical barrages by moving left or right.'},
+ {id:'sentinel', stage:15, name:'SENTINEL', col:0x6effff, hp:150,
+  pat:['Precision aimed bursts','Cross (+) spread barrage','Signature Charge Beam','Vertical barrage wall'],
+  tip:'Slip through the diagonal gaps of the cross barrage. The moment a Charge Beam aim line appears, move to the side.'},
+ {id:'swarm', stage:20, name:'SWARMLORD', col:0x49e0c0, hp:195,
+  pat:['Wide horizontal sweep','Vertical barrage rain','Minion summon + snipe','Charge Beam'],
+  tip:'Answer horizontal and vertical barrages in turn, and clear the minions first to keep your view open.'},
+ {id:'overmind', stage:25, name:'OVERMIND', col:0xffaa22, hp:290,
+  pat:['Large horizontal fan','Vertical Homing Missiles','Charge Beam','Cross spread + minion summon'],
+  tip:'The final Boss. It cycles through horizontal, vertical, homing, charge and summon. Answer it one cycle at a time.'}
+];
+
+const ITEMS=[
+ {id:'twin',name:'Twin Cannon',icon:'➕',ef:'Shots +1'},
+ {id:'oc',name:'Overclock',icon:'⚡',ef:'Fire rate up'},
+ {id:'heavy',name:'Heavy Round',icon:'💥',ef:'Damage +0.5'},
+ {id:'rail',name:'Railgun Coil',icon:'🚀',ef:'Shot speed +22%'},
+ {id:'pierce',name:'Piercing Rounds',icon:'📍',ef:'Pierce +1'},
+ {id:'homing',name:'Homing Chip',icon:'🧭',ef:'Homing greatly improved'},
+ {id:'frag',name:'Fragmenter',icon:'✴️',ef:'Fragment rounds on kill'},
+ {id:'big',name:'Big Shot',icon:'⭕',ef:'Shot size +25%'},
+ {id:'plasma',name:'Plasma Edge',icon:'🔆',ef:'Damage +30%'},
+ {id:'crit',name:'Critical Lens',icon:'🎯',ef:'Crit chance +12%'},
+ {id:'hull',name:'Reinforced Hull',icon:'❤️',ef:'Max Hull +1'},
+ {id:'vamp',name:'Vampire Core',icon:'🩸',ef:'Heal chance on kill ↑'},
+ {id:'eshield',name:'Energy Shield',icon:'🛡️',ef:'Rechargeable shield that blocks one hit'},
+ {id:'cryo',name:'Cryo Rounds',icon:'❄️',ef:'Slows enemies on hit (including sideways and dash movement)'},
+ {id:'time',name:'Time Warp',icon:'⏳',ef:'Slows enemy rounds'},
+ {id:'missile',name:'Missile Resupply',icon:'🚀',ef:'Skill Missiles +2 charges'},
+ {id:'clover',name:'Lucky Clover',icon:'🍀',ef:'Item drop rate ↑'},
+ {id:'magnet',name:'Magnet',icon:'🧲',ef:'Pickup range ↑'},
+ {id:'adr',name:'Adrenaline',icon:'👟',ef:'Move speed +15%'},
+ {id:'turret',name:'Auto Turret',icon:'🛰️',ef:'Auto turret +1'},
+ {id:'score',name:'Score Amp',icon:'💰',ef:'Score +25%'}
+];
+const ITEM_GROUPS=[
+ {name:'Firepower / FIREPOWER',col:'#ff7a3c',ids:['heavy','plasma','crit','big']},
+ {name:'Munitions / MUNITIONS',col:'#22e7ff',ids:['twin','oc','rail','pierce','homing','frag','missile']},
+ {name:'Survival / SURVIVAL',col:'#ff2e93',ids:['hull','vamp','eshield','cryo','time']},
+ {name:'Utility / UTILITY',col:'#49e07a',ids:['clover','magnet','adr','turret','score']}
+];
+const ITEM_BY_ID={}; ITEMS.forEach(i=>{if(i.name)ITEM_BY_ID[i.id]=i;});
+
+/* ---------- render ---------- */
+function el(html){const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstChild;}
+
+const eg=document.getElementById('enemyGrid');
+ENEMIES.forEach(e=>{
+  const c=hex(e.col), w=WPN[e.wpn];
+  const pips=[1,2,3,4,5].map(n=>'<span class="pip'+(n<=e.threat?' on':'')+'"></span>').join('');
+  eg.appendChild(el(`<div class="card reveal ec" style="--accent:${c}">
+    <div class="svgbox">${SVG[e.id]}</div>
+    <div>
+      <div class="ename">${e.name}</div>
+      <div class="ekr">${e.kr}</div>
+      <div class="edesc">${e.desc}</div>
+      <div class="stats">
+        <span class="stat">HP <b>${e.hp}</b></span>
+        <span class="stat">Speed <b>${SPD[e.spd]||'Normal'}</b></span>
+        <span class="stat">Collision <b>${e.threat>=4?'Danger':'Caution'}</b></span>
+      </div>
+      <span class="wpn-tag" style="background:${w[2]}22;color:${w[2]};border:1px solid ${w[2]}55">${w[0]} · ${w[1]}</span>
+      <div class="threat"><span class="lbl">Threat</span>${pips}</div>
+    </div>
+  </div>`));
+});
+
+const sg=document.getElementById('shotGrid');
+SHOTS.forEach(s=>{
+  sg.appendChild(el(`<div class="card reveal pc" style="--accent:${s.col}">
+    <div class="dot"></div>
+    <h3>${s.name}</h3><div class="kr">${s.kr}</div>
+    <p>${s.desc}</p>
+    <div class="dodge"><b>DODGE</b><br>${s.dodge}</div>
+  </div>`));
+});
+
+const bg=document.getElementById('bossGrid');
+BOSSES.forEach(b=>{
+  const c=hex(b.col);
+  bg.appendChild(el(`<div class="card reveal bc" style="--accent:${c}">
+    <div class="svgbox">${BSVG[b.id]}</div>
+    <div>
+      <div class="bstage">STAGE ${b.stage}</div>
+      <div class="bname">${b.name}</div>
+      <div class="bhp">HP ${b.hp} · stage scaling applied</div>
+      <ul class="bpat">${b.pat.map(p=>'<li>▹ '+p+'</li>').join('')}</ul>
+      <div class="btip"><b>TIP</b><br>${b.tip}</div>
+    </div>
+  </div>`));
+});
+
+const iw=document.getElementById('itemWrap');
+ITEM_GROUPS.forEach(g=>{
+  const rows=g.ids.map(id=>{const it=ITEM_BY_ID[id];return `<div class="item">
+    <div class="ico">${it.icon}</div><div><div class="nm">${it.name}</div><div class="ef">${it.ef}</div></div></div>`}).join('');
+  iw.appendChild(el(`<div class="itemgroup" style="--accent:${g.col}">
+    <div class="grouphd">${g.name}</div>
+    <div class="items">${rows}</div></div>`));
+});
+
+/* ---------- scroll reveal + active nav ---------- */
+const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(n=>io.observe(n));
+
+const links=[...document.querySelectorAll('.nav a.link[href^="#"]')];
+const secs=links.map(l=>document.querySelector(l.getAttribute('href')));
+const spy=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){
+  const id='#'+e.target.id; links.forEach(l=>l.classList.toggle('active',l.getAttribute('href')===id));
+}})},{rootMargin:'-45% 0px -50% 0px'});
+secs.forEach(s=>s&&spy.observe(s));
+</script>
+</body>
+</html>

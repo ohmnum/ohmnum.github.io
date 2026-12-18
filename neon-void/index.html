@@ -62,6 +62,10 @@
   .intro-scan{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.22) 3px,rgba(0,0,0,0) 4px);
     box-shadow:inset 0 0 220px 70px rgba(5,3,15,.9)}
+  .lang-switch{position:absolute;top:16px;left:16px;z-index:6;display:flex;gap:0;pointer-events:auto;border:1px solid rgba(34,231,255,.4);border-radius:999px;overflow:hidden;background:rgba(5,8,20,.55)}
+  .lang-switch button{background:transparent;border:0;color:#8fa3c9;font:700 12px/1 system-ui,sans-serif;letter-spacing:.06em;padding:8px 13px;cursor:pointer}
+  .lang-switch button.on{background:rgba(34,231,255,.18);color:#e8f6ff}
+  .lang-switch button:hover{color:#fff}
   #introSkip{position:absolute;top:16px;right:16px;z-index:4;pointer-events:auto;cursor:pointer;
     font-family:'Orbitron',sans-serif;font-weight:700;font-size:12px;letter-spacing:.2em;color:#8fa3c9;text-transform:uppercase;
     background:rgba(10,13,27,.6);border:1px solid rgba(120,140,180,.4);border-radius:8px;padding:8px 14px}
@@ -197,12 +201,13 @@
 <div id="toast"></div>
 <div id="bossbar"><div class="bb-label"><span id="bossName">⚠ BOSS ⚠</span><span id="bossPct">100%</span></div><div class="bb-track"><div class="bb-fill" id="bossFill"></div></div></div>
 <div id="banner"></div>
-<button id="skillBtn" class="hidden" aria-label="스킬 미사일"><span class="sk-ico">🚀</span> 미사일 <span id="skillCount">2</span></button>
+<button id="skillBtn" class="hidden" data-i18n-aria="skill_aria" aria-label="스킬 미사일"><span class="sk-ico">🚀</span> <span data-i18n="missile">미사일</span> <span id="skillCount">2</span></button>
 
 <div id="introScreen">
   <div class="intro-catch" id="introCatch"></div>
   <div class="intro-scan"></div>
   <button id="introSkip">SKIP ▸</button>
+  <div class="lang-switch ls-intro" aria-label="Language"><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="en">EN</button></div>
   <div class="intro-cap" id="introCap"></div>
   <div class="intro-box"><span class="intro-text" id="introText"></span><span class="intro-next" id="introNext">▶</span></div>
 </div>
@@ -210,25 +215,26 @@
 <div id="introTitle" class="hidden"><span>NEON</span><span>VOID</span></div>
 
 <div id="startScreen" class="screen hidden">
+  <div class="lang-switch ls-start" aria-label="Language"><button type="button" data-lang="ko">한국어</button><button type="button" data-lang="en">EN</button></div>
   <div><div class="title">NEON<br>VOID</div><div class="subtitle">Roguelite Space Shooter</div></div>
   <div class="panel">
     <h3>Controls</h3>
     <div class="ctrls">
-      <kbd>WASD / ←→</kbd><span>함선 이동</span>
-      <kbd>AUTO</kbd><span>전방 자동 연사</span>
-      <kbd>SPACE</kbd><span>발사 (키보드)</span>
-      <kbd>E / SHIFT</kbd><span>스킬 미사일 — 유도탄 3발 (게임당 2회)</span>
-      <kbd>P</kbd><span>일시정지</span>
+      <kbd>WASD / ←→</kbd><span data-i18n="c_move">함선 이동</span>
+      <kbd>AUTO</kbd><span data-i18n="c_auto">전방 자동 연사</span>
+      <kbd>SPACE</kbd><span data-i18n="c_fire">발사 (키보드)</span>
+      <kbd>E / SHIFT</kbd><span data-i18n="c_skill">스킬 미사일 — 유도탄 3발 (게임당 2회)</span>
+      <kbd>P</kbd><span data-i18n="c_pause">일시정지</span>
     </div>
   </div>
-  <button class="btn" id="startBtn">▶ 출격</button>
-  <div class="row"><button class="btn btn2" id="codexBtn">📖 도감</button></div>
-  <div class="hint">적을 처치하면 가끔 <b style="color:var(--cyan)">아이템</b>이 떨어진다(빛기둥으로 표시됨). 주워 먹으면 <b style="color:var(--amber)">영구히 누적</b>되어 점점 강해진다. 적도 레이저를 쏘고, 5웨이브마다 보스가 탄막을 퍼붓는다.<br><span style="color:#7c8bb0">📱 모바일: <b>왼쪽 스틱</b> 이동 (전방 자동 발사) · 오른쪽 하단 <b>미사일</b> 버튼</span></div>
+  <button class="btn" id="startBtn" data-i18n="sortie">▶ 출격</button>
+  <div class="row"><button class="btn btn2" id="codexBtn" data-i18n="codex">📖 도감</button></div>
+  <div class="hint" data-i18n-html="hint">적을 처치하면 가끔 <b style="color:var(--cyan)">아이템</b>이 떨어진다(빛기둥으로 표시됨). 주워 먹으면 <b style="color:var(--amber)">영구히 누적</b>되어 점점 강해진다. 적도 레이저를 쏘고, 5웨이브마다 보스가 탄막을 퍼붓는다.<br><span style="color:#7c8bb0">📱 모바일: <b>왼쪽 스틱</b> 이동 (전방 자동 발사) · 오른쪽 하단 <b>미사일</b> 버튼</span></div>
 </div>
 
 <div id="overScreen" class="screen hidden">
   <div class="dead-title">HULL BREACH</div>
-  <div class="dead-sub">선체 관통 — 격추되었다</div>
+  <div class="dead-sub" data-i18n="dead_sub">선체 관통 — 격추되었다</div>
   <div class="panel" style="text-align:center">
     <div id="goLabel">Final Score</div>
     <div id="goScore">0</div>
@@ -236,18 +242,18 @@
     <div id="goItems"></div>
   </div>
   <div class="lb-host" id="goLB"></div>
-  <button class="btn" id="retryBtn">↻ 재출격</button>
+  <button class="btn" id="retryBtn" data-i18n="retry">↻ 재출격</button>
 </div>
 
 <div id="codexScreen" class="screen hidden">
-  <div class="title" style="font-size:clamp(28px,5.5vw,50px)">아이템 도감</div>
+  <div class="title" style="font-size:clamp(28px,5.5vw,50px)" data-i18n="codex_title">아이템 도감</div>
   <div class="panel" style="width:94%;max-width:540px;max-height:62vh;overflow:auto"><div id="codexList" class="codex-list"></div></div>
-  <button class="btn" id="codexBackBtn">◀ 뒤로</button>
+  <button class="btn" id="codexBackBtn" data-i18n="back">◀ 뒤로</button>
 </div>
 
 <div id="pauseScreen" class="screen hidden">
   <div class="title" style="font-size:clamp(36px,8vw,72px)">PAUSED</div>
-  <button class="btn" id="resumeBtn">▶ 계속</button>
+  <button class="btn" id="resumeBtn" data-i18n="resume">▶ 계속</button>
 </div>
 
 <div id="winScreen" class="screen hidden">
@@ -260,13 +266,59 @@
     <div id="winItems"></div>
   </div>
   <div class="lb-host" id="winLB"></div>
-  <button class="btn" id="winRetryBtn">↻ 다시 도전</button>
+  <button class="btn" id="winRetryBtn" data-i18n="retry_win">↻ 다시 도전</button>
 </div>
 
-<div id="stickL" class="stick"><div class="knob"></div><div class="stick-lbl">이동</div></div>
+<div id="stickL" class="stick"><div class="knob"></div><div class="stick-lbl" data-i18n="stick">이동</div></div>
 </div><!-- /stage -->
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---- i18n (ko/en) + fatal-error overlay. Language: ?lang= > saved > browser. ---- */
+(function(){
+  var DICT={title:{ko:"NEON VOID — 우주 슈터",en:"NEON VOID — Space Shooter"},skill_aria:{ko:"스킬 미사일",en:"Skill missile"},missile:{ko:"미사일",en:"Missile"},c_move:{ko:"함선 이동",en:"Move ship"},c_auto:{ko:"전방 자동 연사",en:"Auto-fire forward"},c_fire:{ko:"발사 (키보드)",en:"Fire (keyboard)"},c_skill:{ko:"스킬 미사일 — 유도탄 3발 (게임당 2회)",en:"Skill missile — 3 homing shots (2 per run)"},c_pause:{ko:"일시정지",en:"Pause"},sortie:{ko:"▶ 출격",en:"▶ Sortie"},codex:{ko:"📖 도감",en:"📖 Codex"},hint:{ko:"적을 처치하면 가끔 <b style=\"color:var(--cyan)\">아이템</b>이 떨어진다(빛기둥으로 표시됨). 주워 먹으면 <b style=\"color:var(--amber)\">영구히 누적</b>되어 점점 강해진다. 적도 레이저를 쏘고, 5웨이브마다 보스가 탄막을 퍼붓는다.<br><span style=\"color:#7c8bb0\">📱 모바일: <b>왼쪽 스틱</b> 이동 (전방 자동 발사) · 오른쪽 하단 <b>미사일</b> 버튼</span>",en:"Defeated enemies sometimes drop an <b style=\"color:var(--cyan)\">item</b> (marked by a light pillar). Pick it up and it <b style=\"color:var(--amber)\">stacks permanently</b>, making you stronger. Enemies fire lasers too, and every 5 waves a boss unleashes a bullet storm.<br><span style=\"color:#7c8bb0\">📱 Mobile: <b>left stick</b> to move (auto-fire forward) · <b>Missile</b> button at bottom right</span>"},dead_sub:{ko:"선체 관통 — 격추되었다",en:"Hull pierced — you were shot down"},retry:{ko:"↻ 재출격",en:"↻ Sortie again"},codex_title:{ko:"아이템 도감",en:"Item Codex"},back:{ko:"◀ 뒤로",en:"◀ Back"},resume:{ko:"▶ 계속",en:"▶ Resume"},retry_win:{ko:"↻ 다시 도전",en:"↻ Play again"},stick:{ko:"이동",en:"MOVE"},got:{ko:"획득: ",en:"Got: "},lb_vertitle:{ko:"버전 필터",en:"Version filter"},lb_ph:{ko:"콜사인 / ID",en:"Callsign / ID"},lb_done:{ko:"완료",en:"Done"},lb_submit:{ko:"등록",en:"Submit"},lb_loading:{ko:"불러오는 중…",en:"Loading…"},lb_empty:{ko:"아직 기록이 없다 — 첫 주자가 되어라.",en:"No records yet — be the first."},lb_fail:{ko:"랭킹을 불러오지 못했습니다.",en:"Could not load the leaderboard."},lb_all:{ko:"전체",en:"All"},lb_needid:{ko:"ID를 입력하세요.",en:"Enter an ID."},lb_sending:{ko:"등록 중…",en:"Submitting…"},lb_ok:{ko:"등록 완료! ⬇",en:"Submitted! ⬇"},lb_err:{ko:"등록 실패 — 잠시 후 다시 시도",en:"Submit failed — please try again shortly"},i1:{ko:"은하 변방의 평화로운 세계, <b>칙 행성</b>.<br>그 하늘 끝에서 거대한 균열 — <b>네온 보이드</b>가 열렸다.",en:"A peaceful world on the galaxy&rsquo;s edge &mdash; <b>Chick Planet</b>.<br>At the edge of its sky, a vast rift &mdash; the <b>Neon Void</b> &mdash; tears open."},i2:{ko:"보이드에서 눈을 뜬 것들이,<br>별을 하나씩 삼키며 <b>칙 행성</b>으로 밀려온다.",en:"Things awake in the Void,<br>swallowing stars one by one as they sweep toward <b>Chick Planet</b>."},i3:{ko:"함대는 보이드로 돌격했다.<br>그러나 쏟아지는 <b>적의 포화</b> 앞에 — 전멸.",en:"The fleet charged into the Void.<br>But before the storm of <b>enemy fire</b> &mdash; annihilation."},i4:{ko:"남은 건 단 한 기.<br>칙 행성 최후의 파일럿, <b>ohmnum</b>이 조종간을 잡는다.",en:"Only one ship remains.<br>Chick Planet&rsquo;s last pilot, <b>ohmnum</b>, takes the controls."},i5:{ko:"고향 행성과 우주의 평화를 위해.<br><b>ohmnum</b>, 출격한다.",en:"For the home planet and peace in the cosmos.<br><b>ohmnum</b>, launching."},err_cdn:{ko:"게임 엔진(three.js)을 불러오지 못했습니다. 인터넷 연결이나 광고/콘텐츠 차단 설정을 확인하고 새로고침하세요.",en:"Could not load the game engine (three.js). Check your connection or any ad/content blocker, then reload."},err_gl:{ko:"이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저 설정에서 \"하드웨어 가속 사용\"을 켜고 다시 시도하세요.",en:"WebGL is unavailable in this browser. Turn on \"hardware acceleration\" in your browser settings and try again."},err_gen:{ko:"게임 실행 중 오류가 발생했습니다.",en:"Something went wrong while running the game."},err_reload:{ko:"새로고침",en:"Reload"}};
+  var ITEM_EN={"twin": {"name": "Twin Cannon", "desc": "Shots +1"}, "oc": {"name": "Overclock", "desc": "Fire rate up"}, "heavy": {"name": "Heavy Round", "desc": "Damage +0.5"}, "rail": {"name": "Railgun Coil", "desc": "Bullet speed +22%"}, "pierce": {"name": "Piercing Rounds", "desc": "Pierce +1"}, "clover": {"name": "Lucky Clover", "desc": "Higher item drop rate"}, "magnet": {"name": "Magnet", "desc": "Pickup range up"}, "adr": {"name": "Adrenaline", "desc": "Move speed +15%"}, "hull": {"name": "Reinforced Hull", "desc": "Max hull +1"}, "turret": {"name": "Auto Turret", "desc": "Auto turret +1"}, "crit": {"name": "Critical Lens", "desc": "Crit chance +12%"}, "vamp": {"name": "Vampire Core", "desc": "Heal chance on kill up"}, "big": {"name": "Big Shot", "desc": "Bullet size +25%"}, "homing": {"name": "Homing Chip", "desc": "Greatly improved homing"}, "score": {"name": "Score Amp", "desc": "Score +25%"}, "plasma": {"name": "Plasma Edge", "desc": "Damage +30%"}, "eshield": {"name": "Energy Shield", "desc": "Rechargeable shield"}, "time": {"name": "Time Warp", "desc": "Slows enemy bullets"}, "frag": {"name": "Fragmenter", "desc": "Fragment bullets on kill"}, "cryo": {"name": "Cryo Rounds", "desc": "Slows enemies on hit (incl. strafing and charging)"}, "missile": {"name": "Missile Resupply", "desc": "Skill missile +2 charges"}};
+  function pick(){
+    var q=(location.search.match(/[?&]lang=(ko|en)/)||[])[1], v=q;
+    try{ if(q) localStorage.setItem('nv_lang',q); else v=localStorage.getItem('nv_lang'); }catch(e){}
+    if(v!=='ko'&&v!=='en') v=/^ko/i.test(navigator.language||'')?'ko':'en';
+    return v;
+  }
+  var LANG=pick();
+  function t(k){ var d=DICT[k]; return d?d[LANG]:k; }
+  function apply(){
+    document.documentElement.lang=LANG; document.title=t('title');
+    document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent=t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-html]').forEach(function(el){ el.innerHTML=t(el.getAttribute('data-i18n-html')); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function(el){ el.setAttribute('aria-label',t(el.getAttribute('data-i18n-aria'))); });
+    document.querySelectorAll('.lang-switch button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lang')===LANG); });
+    if(window.__nvOnLang) window.__nvOnLang();
+  }
+  function set(l){ LANG=l; try{ localStorage.setItem('nv_lang',l); }catch(e){} apply(); }
+  window.NV={t:t,lang:function(){return LANG;},set:set,apply:apply,itemName:function(it){return LANG==='en'&&ITEM_EN[it.id]?ITEM_EN[it.id].name:it.name;},itemDesc:function(it){return LANG==='en'&&ITEM_EN[it.id]?ITEM_EN[it.id].desc:it.desc;}};
+  document.addEventListener('DOMContentLoaded',function(){
+    document.querySelectorAll('.lang-switch button').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation(); set(b.getAttribute('data-lang')); }); });
+    apply();
+  });
+  // fatal overlay so a broken environment shows a reason instead of a dead page
+  var shown=false;
+  function fatal(key,detail){
+    if(shown) return; shown=true;
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:99999;background:#05060f;color:#e8f6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:15px/1.6 system-ui,sans-serif';
+    d.innerHTML='<div style="font-size:28px;font-weight:800;letter-spacing:.2em;color:#22e7ff">NEON VOID</div><div style="max-width:520px">'+t(key)+'</div>'+(detail?'<div style="max-width:560px;font:12px/1.5 monospace;color:#7c8bb0;word-break:break-all">'+String(detail).replace(/</g,'&lt;')+'</div>':'')+'<button onclick="location.reload()" style="padding:10px 22px;border-radius:999px;border:1px solid #22e7ff;background:transparent;color:#22e7ff;font-weight:700;cursor:pointer">'+t('err_reload')+'</button>';
+    document.body.appendChild(d);
+  }
+  window.addEventListener('error',function(e){
+    var tg=e.target;
+    if(tg&&tg.tagName==='SCRIPT'&&/three/i.test(tg.src||'')) return fatal('err_cdn');
+    var msg=e.message||'';
+    if(/THREE is not defined/.test(msg)) return fatal('err_cdn');
+    if(/WebGL|webgl|context/.test(msg)) return fatal('err_gl',msg);
+    if(e.filename&&e.filename.indexOf(location.origin)===0) fatal('err_gen',msg+(e.lineno?' ('+e.lineno+':'+e.colno+')':''));
+  },true);
+})();
+</script>
+<script src="three.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -364,6 +416,7 @@ const ITEMS=[
  {id:'cryo',  name:'크라이오 탄',  icon:'❄️',  color:0x7fefff, desc:'명중 시 적 둔화(좌우·돌진 포함)', mod:s=>{s.cryo+=1;}},
  {id:'missile',name:'미사일 보급',  icon:'🚀',  color:0xff2e93, desc:'스킬 미사일 +2 충전',  mod:s=>{}},
 ];
+const IN_=it=>NV.itemName(it), ID_=it=>NV.itemDesc(it);
 const ITEMS_BY_ID={}; for(const it of ITEMS) ITEMS_BY_ID[it.id]=it;
 const ITEM_ORDER=ITEMS.map(i=>i.id);
 
@@ -658,7 +711,7 @@ function grantItem(id){
   if(id==='hull') lives=Math.min(maxLives,lives+1);
   if(id==='missile'){ missiles+=2; updateSkillUI(); }
   renderLives(); syncDrones(); renderItemBar();
-  const it=ITEMS_BY_ID[id]; toast('획득: '+it.name, it.color); sfxPower();
+  const it=ITEMS_BY_ID[id]; toast(NV.t('got')+IN_(it), it.color); sfxPower();
 }
 function syncDrones(){
   const want=Math.min(6,stats.drones);
@@ -795,11 +848,11 @@ function mountLeaderboard(host,finalScore,finalWave){
   host.innerHTML=
     '<div class="lb-panel">'+
       '<div class="lb-head">LEADERBOARD <span class="lb-scope">'+(LB.on()?'GLOBAL':'LOCAL')+'</span>'+
-        '<select class="lb-ver" title="버전 필터"><option value="'+APP_VERSION+'">'+APP_VERSION+'</option></select></div>'+
-      '<div class="lb-form"><input class="lb-name" maxlength="14" placeholder="콜사인 / ID" '+(lbSubmitted?'disabled':'')+'>'+
-        '<button class="lb-send btn2">'+(lbSubmitted?'완료':'등록')+'</button></div>'+
+        '<select class="lb-ver" title="'+NV.t('lb_vertitle')+'"><option value="'+APP_VERSION+'">'+APP_VERSION+'</option></select></div>'+
+      '<div class="lb-form"><input class="lb-name" maxlength="14" placeholder="'+NV.t('lb_ph')+'" '+(lbSubmitted?'disabled':'')+'>'+
+        '<button class="lb-send btn2">'+(lbSubmitted?NV.t('lb_done'):NV.t('lb_submit'))+'</button></div>'+
       '<div class="lb-msg"></div>'+
-      '<ol class="lb-list"><li class="lb-loading">불러오는 중…</li></ol>'+
+      '<ol class="lb-list"><li class="lb-loading">'+NV.t('lb_loading')+'</li></ol>'+
     '</div>';
   const nameI=host.querySelector('.lb-name'),sendB=host.querySelector('.lb-send'),
         msg=host.querySelector('.lb-msg'),list=host.querySelector('.lb-list'),verSel=host.querySelector('.lb-ver');
@@ -807,7 +860,7 @@ function mountLeaderboard(host,finalScore,finalWave){
   let myKey=null;
   function render(rows){
     const showVer=(verSel.value==='__all__');
-    if(!rows||!rows.length){ list.innerHTML='<li class="lb-empty">아직 기록이 없다 — 첫 주자가 되어라.</li>'; return; }
+    if(!rows||!rows.length){ list.innerHTML='<li class="lb-empty">'+NV.t('lb_empty')+'</li>'; return; }
     list.innerHTML=rows.map((e,i)=>{
       const mine=myKey&&e.name===myKey.name&&(e.score|0)===myKey.score;
       const vtag=showVer&&e.version?'<span class="vt">'+escHtml(e.version)+'</span>':'';
@@ -815,27 +868,27 @@ function mountLeaderboard(host,finalScore,finalWave){
              '<span class="nm">'+escHtml(e.name)+vtag+'</span><span class="sc">'+(e.score|0).toLocaleString()+'</span></li>';
     }).join('');
   }
-  function load(){ list.innerHTML='<li class="lb-loading">불러오는 중…</li>';
+  function load(){ list.innerHTML='<li class="lb-loading">'+NV.t('lb_loading')+'</li>';
     const v=verSel.value==='__all__'?null:verSel.value;
-    LB.top(LB_CONFIG.TOP_N,v).then(render).catch(()=>{ list.innerHTML='<li class="lb-empty">랭킹을 불러오지 못했습니다.</li>'; }); }
+    LB.top(LB_CONFIG.TOP_N,v).then(render).catch(()=>{ list.innerHTML='<li class="lb-empty">'+NV.t('lb_fail')+'</li>'; }); }
   verSel.onchange=load;
   // populate version dropdown (current version preselected, "전체" + any others)
   LB.versions().then(vs=>{
     const set=[APP_VERSION,...vs.filter(v=>v!==APP_VERSION)];
     verSel.innerHTML=set.map(v=>'<option value="'+escHtml(v)+'">'+escHtml(v)+'</option>').join('')+
-      '<option value="__all__">전체</option>';
+      '<option value="__all__">'+NV.t('lb_all')+'</option>';
     verSel.value=APP_VERSION;
   }).catch(()=>{});
   load();
   async function doSubmit(){
     if(lbSubmitted) return;
-    let nm=(nameI.value||'').trim(); if(!nm){ msg.textContent='ID를 입력하세요.'; nameI.focus(); return; }
+    let nm=(nameI.value||'').trim(); if(!nm){ msg.textContent=NV.t('lb_needid'); nameI.focus(); return; }
     nm=nm.slice(0,14); lsSet('nv_name',nm);
-    sendB.disabled=true; nameI.disabled=true; msg.textContent='등록 중…';
+    sendB.disabled=true; nameI.disabled=true; msg.textContent=NV.t('lb_sending');
     try{ await LB.submit({name:nm,score:finalScore,wave:finalWave});
-      lbSubmitted=true; myKey={name:nm,score:finalScore|0}; sendB.textContent='완료'; msg.textContent='등록 완료! ⬇';
+      lbSubmitted=true; myKey={name:nm,score:finalScore|0}; sendB.textContent=NV.t('lb_done'); msg.textContent=NV.t('lb_ok');
       setTimeout(load,250);
-    }catch(err){ sendB.disabled=false; nameI.disabled=false; msg.textContent='등록 실패 — 잠시 후 다시 시도'; }
+    }catch(err){ sendB.disabled=false; nameI.disabled=false; msg.textContent=NV.t('lb_err'); }
   }
   sendB.onclick=doSubmit;
   nameI.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); doSubmit(); } });
@@ -903,7 +956,7 @@ function renderLives(){ ui.lives.innerHTML=''; const total=Math.max(lives,maxLiv
 function renderItemBar(target){
   let html='';
   for(const id of ITEM_ORDER){ const c=itemCounts[id]; if(!c) continue; const it=ITEMS_BY_ID[id];
-    html+='<span class="item" title="'+it.name+' — '+it.desc+'">'+it.icon+(c>1?'<span class="cnt">'+c+'</span>':'')+'</span>'; }
+    html+='<span class="item" title="'+IN_(it)+' — '+ID_(it)+'">'+it.icon+(c>1?'<span class="cnt">'+c+'</span>':'')+'</span>'; }
   (target||ui.itemBar).innerHTML=html;
 }
 function showBanner(txt){ ui.banner.textContent=txt; ui.banner.style.transition='none'; ui.banner.style.opacity='0'; ui.banner.style.transform='translate(-50%,-50%) scale(.7)';
@@ -959,8 +1012,8 @@ document.getElementById('resumeBtn').onclick=resume;
 // ---------------- item codex ----------------
 const codexScreen=document.getElementById('codexScreen');
 function showOnly(el){ for(const s of [ui.start,ui.over,ui.pauseS,codexScreen,winScreen]) s.classList.add('hidden'); if(el) el.classList.remove('hidden'); }
-function renderCodex(){ document.getElementById('codexList').innerHTML=ITEMS.map(it=>'<div class="codex-row"><div class="ci">'+it.icon+'</div><div><div class="cn">'+it.name+'</div><div class="cd">'+it.desc+'</div></div></div>').join(''); }
-document.getElementById('codexBtn').onclick=()=>{ location.href='wiki.html'; };
+function renderCodex(){ document.getElementById('codexList').innerHTML=ITEMS.map(it=>'<div class="codex-row"><div class="ci">'+it.icon+'</div><div><div class="cn">'+IN_(it)+'</div><div class="cd">'+ID_(it)+'</div></div></div>').join(''); }
+document.getElementById('codexBtn').onclick=()=>{ location.href=(NV.lang()==='en'?'wiki.en.html':'wiki.html'); };
 document.getElementById('codexBackBtn').onclick=()=>{ showOnly(ui.start); };
 
 function damagePlayer(){
@@ -1047,11 +1100,11 @@ function updateSkillMissiles(dt){ const f=dt*60;
 
 // ---------------- intro cutscene (5 panels, engine cinematic) ----------------
 const INTRO=[
- {cap:'THE VOID OPENS', html:'은하 변방의 평화로운 세계, <b>칙 행성</b>.<br>그 하늘 끝에서 거대한 균열 — <b>네온 보이드</b>가 열렸다.'},
- {cap:'THEY WOKE', html:'보이드에서 눈을 뜬 것들이,<br>별을 하나씩 삼키며 <b>칙 행성</b>으로 밀려온다.'},
- {cap:'THE FLEET FALLS', html:'함대는 보이드로 돌격했다.<br>그러나 쏟아지는 <b>적의 포화</b> 앞에 — 전멸.'},
- {cap:'THE LAST PILOT', html:'남은 건 단 한 기.<br>칙 행성 최후의 파일럿, <b>ohmnum</b>이 조종간을 잡는다.'},
- {cap:'INTO THE VOID', html:'고향 행성과 우주의 평화를 위해.<br><b>ohmnum</b>, 출격한다.'},
+ {cap:'THE VOID OPENS', get html(){ return NV.t('i1'); }},
+ {cap:'THEY WOKE', get html(){ return NV.t('i2'); }},
+ {cap:'THE FLEET FALLS', get html(){ return NV.t('i3'); }},
+ {cap:'THE LAST PILOT', get html(){ return NV.t('i4'); }},
+ {cap:'INTO THE VOID', get html(){ return NV.t('i5'); }},
 ];
 const introGroup=new THREE.Group(); introGroup.visible=false; scene.add(introGroup);
 // the rift — a swirling neon black-hole portal
@@ -1147,6 +1200,9 @@ function endIntro(){ if(state!==S.intro) return; state=S.menu;
     setTimeout(()=>{ tt.style.transition='opacity .5s'; tt.style.opacity='0';
       setTimeout(()=>{ tt.classList.add('hidden'); tt.style.transition=''; done(); },500); },2000);
   } else done(); }
+window.__nvOnLang=function(){
+  try{ if(state===S.intro){ const d=INTRO[introPanel]; introMax=visLen(d.html); if(introTyped) IN.text.innerHTML=d.html; }
+    if(!codexScreen.classList.contains('hidden')) renderCodex(); }catch(e){} };
 function skipIntro(){ if(state!==S.intro) return; state=S.menu;   // SKIP: jump straight to the menu, no title reveal
   IN.scr.classList.add('hidden'); const tt=document.getElementById('introTitle'); if(tt) tt.classList.add('hidden');
   const v=ui.vignette; v.style.transition='none'; v.style.opacity='0';
