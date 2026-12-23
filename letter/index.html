@@ -831,7 +831,14 @@ let pinch = null, pan = 0;
 const setZoom = z => { zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); };
 function spread() {
   const [a, b] = [...fingers.values()];
-  return { gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), mid: (a.y + b.y) / 2 };
+  return { gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, mid: (a.y + b.y) / 2 };
+}
+const PAN_MIN = -2.9, PAN_MAX = 3.4;
+const clampPan = v => Math.min(PAN_MAX, Math.max(PAN_MIN, v));
+// 화면의 한 점이 트리 위치에서 어느 높이인지
+function heightAt(x, y) {
+  ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera);
+  return ray.ray.at(Math.hypot(camera.position.x, camera.position.z), new THREE.Vector3()).y;
 }
 cv.addEventListener('pointerdown', e => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -841,7 +848,8 @@ cv.addEventListener('pointerdown', e => {
     emit(e.clientX, e.clientY, 'dust', 8, .4);
   } else if (fingers.size === 2) {
     down = null; // 두 손가락은 누르기로 치지 않는다
-    pinch = Object.assign(spread(), { zoom, pan });
+    const s = spread(), seen = pan * clamp01((1 - zoom) / .4);
+    pinch = Object.assign(s, { zoom, pan: seen, aim: clampPan(heightAt(s.x, s.mid) - 3.4) });
   }
 });
 cv.addEventListener('pointermove', e => {
@@ -850,7 +858,9 @@ cv.addEventListener('pointermove', e => {
   if (pinch && fingers.size >= 2) {
     const s = spread();
     setZoom(pinch.zoom * pinch.gap / s.gap);
-    pan = Math.min(3.4, Math.max(-2.8, pinch.pan + (s.mid - pinch.mid) * .012 * zoom));
+    // 벌릴수록 손가락이 가리킨 높이로 다가가고, 두 손가락을 끌면 위아래로 움직인다
+    const toward = clamp01((pinch.zoom - zoom) / .35);
+    pan = clampPan(pinch.pan + (pinch.aim - pinch.pan) * toward + (s.mid - pinch.mid) * .015);
     return;
   }
   if (!down || down.id !== e.pointerId) return;
@@ -968,9 +978,12 @@ function animate(dt, t) {
   const angle = yaw + Math.sin(drift * .13) * .32 - (1 - k) * 2.6;
   const final = v.dist * zoom, dist = 6 + (final - 6) * k, rise = ease(clamp01(since / 4.6));
   const lookY = (since > 8 ? 3.4 : 1 + rise * 4.2 - k * 1.8) + pan * clamp01((1 - zoom) / .4); // 확대했을 때만 위아래 이동
-  const camY = lookY + Math.sin(pitch) * dist * k - (1 - k) * .3;
-  camera.position.set(Math.sin(angle) * Math.cos(pitch) * dist, Math.max(.7, camY), Math.cos(angle) * Math.cos(pitch) * dist);
-  camera.lookAt(0, lookY, 0);
+  // 아래쪽을 확대하면 트리 속이 아니라 앞마당의 펭귄과 선물을 바라본다
+  const near = 3.2 * clamp01(-pan / 2.6) * clamp01((1 - zoom) / .4);
+  const tilt = pitch + .34 * clamp01((1 - zoom) / .5); // 확대하면 기차 너머가 보이게 살짝 내려다본다
+  const camY = lookY + Math.sin(tilt) * dist * k - (1 - k) * .3;
+  camera.position.set(Math.sin(angle) * (Math.cos(tilt) * dist + near), Math.max(.7, camY), Math.cos(angle) * (Math.cos(tilt) * dist + near));
+  camera.lookAt(Math.sin(angle) * near, lookY, Math.cos(angle) * near);
 }
 function loop() {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
