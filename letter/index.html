@@ -12,7 +12,11 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23e8c97a' d='M16 2l3.5 9.5L30 12l-8 6.5 3 10.5-9-6-9 6 3-10.5L2 12l10.500-.5z'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&family=Nanum+Pen+Script&family=Pinyon+Script&display=swap" rel="stylesheet">
+<script>if (location.hash.indexOf('#m=') === 0) document.documentElement.className = 'sealed';</script>
 <style>
+  html.sealed #gate { display: flex !important; }
+  html.sealed #c, html.sealed #title, html.sealed #mute { visibility: hidden; }
+  html.sealed, html.sealed body { background: #06111d; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #07131f; color: #f4ecdc; -webkit-user-select: none; user-select: none;
     font-family: "Nanum Myeongjo", "Apple SD Gothic Neo", "Malgun Gothic", serif; -webkit-tap-highlight-color: transparent; }
@@ -100,10 +104,10 @@
 <canvas id="fx"></canvas>
 <div id="title">Merry Christmas</div>
 <button id="mute">음악 켜기</button>
-<div id="hint" hidden>트리 · 선물 · 펭귄 · 기차 · 하늘을 눌러보세요</div>
+<div id="hint" hidden>눌러보고, 두 손가락으로 확대해보세요</div>
 
 <div id="gate" hidden>
-  <p id="gateTitle"></p>
+  <p id="gateTitle">편지가 도착했어요!!</p>
   <button id="envelope" aria-label="편지 열기">
     <span class="back"></span><span class="letter">Merry<br>Christmas</span><span class="front"></span><span class="flap"></span><span id="seal">✦</span>
   </button>
@@ -804,7 +808,7 @@ function lens(dt) {
   v.halfW = tan * camera.aspect * (v.dist + 4);
   v.topY = 3.4 + tan * (v.dist + 4) * (free / h);
   lightUniforms.scale.value = h * renderer.getPixelRatio() / (2 * tan);
-  scene.fog.near = v.dist + 5; scene.fog.far = v.dist + 34;
+  scene.fog.near = v.dist * zoom + 5; scene.fog.far = v.dist * zoom + 34;
   const far = new THREE.Vector3(camera.position.x, 0, camera.position.z).multiplyScalar(-1).setLength(55).project(camera);
   document.body.style.setProperty('--hz', Math.round((1 - far.y) / 2 * h) + 'px');
 }
@@ -822,28 +826,55 @@ function tap(x, y) {
   if (p.y > 1) burst(p.x, p.y, p.z);
   else emit(x, y, 'paper', 8, .5);
 }
+const ZOOM_MIN = .32, ZOOM_MAX = 1.9, fingers = new Map();
+let pinch = null, pan = 0;
+const setZoom = z => { zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); };
+function spread() {
+  const [a, b] = [...fingers.values()];
+  return { gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), mid: (a.y + b.y) / 2 };
+}
 cv.addEventListener('pointerdown', e => {
-  down = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
-  cv.setPointerCapture(e.pointerId);
-  emit(e.clientX, e.clientY, 'dust', 8, .4);
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  if (fingers.size === 1) {
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
+    emit(e.clientX, e.clientY, 'dust', 8, .4);
+  } else if (fingers.size === 2) {
+    down = null; // 두 손가락은 누르기로 치지 않는다
+    pinch = Object.assign(spread(), { zoom, pan });
+  }
 });
 cv.addEventListener('pointermove', e => {
-  if (!down) return;
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size >= 2) {
+    const s = spread();
+    setZoom(pinch.zoom * pinch.gap / s.gap);
+    pan = Math.min(3.4, Math.max(-2.8, pinch.pan + (s.mid - pinch.mid) * .012 * zoom));
+    return;
+  }
+  if (!down || down.id !== e.pointerId) return;
   yaw -= (e.clientX - down.x) * .006;
   pitch = Math.min(.6, Math.max(.05, pitch + (e.clientY - down.y) * .003));
   down.x = e.clientX; down.y = e.clientY;
   emit(e.clientX, e.clientY, 'dust', 4, .35); // 손가락을 따라오는 별가루
 });
-cv.addEventListener('pointerup', e => {
-  if (down && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) < 10) {
+function lift(e, cancelled) {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
+  if (!down || down.id !== e.pointerId) return;
+  if (!cancelled && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) < 10) {
     navigator.vibrate && navigator.vibrate(15);
     $('hint').hidden = true;
     tap(e.clientX, e.clientY);
   }
   down = null;
-});
-cv.addEventListener('pointercancel', () => { down = null; });
-cv.addEventListener('wheel', e => { zoom = Math.min(1.4, Math.max(.6, zoom + e.deltaY * .001)); }, { passive: true });
+}
+cv.addEventListener('pointerup', e => lift(e));
+cv.addEventListener('pointercancel', e => lift(e, true));
+cv.addEventListener('wheel', e => setZoom(zoom * Math.exp(e.deltaY * .0012)), { passive: true });
+// 아이폰 사파리가 화면 전체를 확대하지 않게
+document.addEventListener('gesturestart', e => e.preventDefault());
 
 function animate(dt, t) {
   const beat = t / .46 * Math.PI, since = t - introAt, v = camera.userData;
@@ -936,7 +967,7 @@ function animate(dt, t) {
   if (!down) drift += dt;
   const angle = yaw + Math.sin(drift * .13) * .32 - (1 - k) * 2.6;
   const final = v.dist * zoom, dist = 6 + (final - 6) * k, rise = ease(clamp01(since / 4.6));
-  const lookY = since > 8 ? 3.4 : 1 + rise * 4.2 - k * 1.8;
+  const lookY = (since > 8 ? 3.4 : 1 + rise * 4.2 - k * 1.8) + pan * clamp01((1 - zoom) / .4); // 확대했을 때만 위아래 이동
   const camY = lookY + Math.sin(pitch) * dist * k - (1 - k) * .3;
   camera.position.set(Math.sin(angle) * Math.cos(pitch) * dist, Math.max(.7, camY), Math.cos(angle) * Math.cos(pitch) * dist);
   camera.lookAt(0, lookY, 0);
@@ -1068,7 +1099,7 @@ function typeOut(text) {
 }
 function play() {
   stopShow();
-  zoom = 1; yaw = 0; drift = 0; pitch = .2; taps = 0;
+  zoom = 1; pan = 0; yaw = 0; drift = 0; pitch = .2; taps = 0;
   introAt = now();
   setMusic(true);
   $('title').classList.remove('in'); void $('title').offsetWidth; $('title').classList.add('in');
@@ -1091,6 +1122,7 @@ function iris() {
     gate.style.webkitMaskImage = gate.style.maskImage = mask;
     if (k < 1) requestAnimationFrame(open); else gate.hidden = true;
   })(start);
+  timers.push(setTimeout(() => { gate.hidden = true; }, 1600));
 }
 function resetGate() {
   const gate = $('gate');
@@ -1121,6 +1153,7 @@ $('envelope').onclick = () => {
     $('flash').classList.add('on');
     emit(innerWidth / 2, innerHeight / 2, 'star', 90, 1.7);
     emit(innerWidth / 2, innerHeight / 2, 'paper', 90, 1.7);
+    document.documentElement.classList.remove('sealed');
     play();
     iris();
   }, 2650));
@@ -1131,6 +1164,7 @@ function route() {
   data = location.hash.startsWith('#m=') ? decode(location.hash.slice(3)) : null;
   $('gate').hidden = !data;
   resetGate();
+  document.documentElement.classList.toggle('sealed', !!data);
   $('editor').hidden = !!data;
   $('title').classList.remove('in');
   introAt = -99;
