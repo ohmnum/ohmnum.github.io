@@ -20,14 +20,15 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #07131f; color: #f4ecdc; -webkit-user-select: none; user-select: none;
     font-family: "Nanum Myeongjo", "Apple SD Gothic Neo", "Malgun Gothic", serif; -webkit-tap-highlight-color: transparent; }
-  body { background: linear-gradient(#030a14 0, #0a1f33 calc(var(--hz, 45vh) * .6), #1d4257 var(--hz, 45vh)); }
+  body { background: linear-gradient(#030a14 0, #0a1f33 30vh, #1d4257 50vh); }
   input, textarea { -webkit-user-select: text; user-select: text; }
   canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
   #fx { z-index: 13; pointer-events: none; }
   [hidden] { display: none !important; }
   #title { position: fixed; z-index: 4; top: calc(22px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none;
     font: 400 clamp(44px, 13vw, 82px)/1.2 "Pinyon Script", Georgia, serif; white-space: nowrap; color: #f6e7c1; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
-  #title.in { animation: fadeDown 2.4s ease both; animation-delay: 4.2s; }
+  #title { transition: opacity .4s; }
+  #title.in { animation: fadeDown 2.4s ease backwards; animation-delay: 4.2s; }
   @keyframes fadeDown { from { opacity: 0; transform: translateY(-14px); letter-spacing: 6px; } }
   input, textarea, button { font: inherit; color: inherit; background: none; border: 0; outline: none; }
   button { cursor: pointer; }
@@ -92,6 +93,7 @@
   #bar { position: fixed; z-index: 6; bottom: calc(16px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; justify-content: center; gap: 28px;
     font-size: 13px; text-shadow: 0 1px 6px #000; white-space: nowrap; }
   #mute { position: fixed; z-index: 6; top: calc(8px + env(safe-area-inset-top)); right: 14px; font-size: 11px; letter-spacing: 1px; opacity: .75; }
+  #whole { position: fixed; z-index: 6; top: calc(34px + env(safe-area-inset-top)); right: 14px; font-size: 12px; padding: 6px 0; text-shadow: 0 1px 6px #000; border-bottom: 1px solid; }
   #hint { position: fixed; z-index: 4; left: 0; right: 0; text-align: center; pointer-events: none; font: 21px "Nanum Pen Script", "Nanum Myeongjo", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     text-shadow: 0 1px 8px #000; animation: blink 2s ease-in-out infinite; }
   .say { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap; font: 30px "Nanum Pen Script", "Nanum Myeongjo", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -104,7 +106,8 @@
 <canvas id="fx"></canvas>
 <div id="title">Merry Christmas</div>
 <button id="mute">음악 켜기</button>
-<div id="hint" hidden>눌러보고, 두 손가락으로 확대해보세요</div>
+<button id="whole" hidden>전체 보기</button>
+<div id="hint" hidden>펭귄을 잡아 올려보세요 · 두 손가락으로 확대</div>
 
 <div id="gate" hidden>
   <p id="gateTitle">편지가 도착했어요!!</p>
@@ -168,23 +171,105 @@ function decode(str) {
 }
 
 /* ---------- 3D 기본 ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+const FOG = linear(0x1c3f58);
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x1d4257, 20, 50);
-const camera = new THREE.PerspectiveCamera(36, 1, .1, 200);
-scene.add(new THREE.HemisphereLight(0x9fc4e8, 0x1a2a3a, .62));
-const moonLight = new THREE.DirectionalLight(0xbcd6ff, .55);
+scene.fog = new THREE.Fog(0, 20, 50);
+scene.fog.color.copy(FOG);
+const camera = new THREE.PerspectiveCamera(36, 1, .1, 300);
+const hemi = new THREE.HemisphereLight(0, 0, .42);
+hemi.color.copy(linear(0x8fb8e8)); hemi.groundColor.copy(linear(0x2b3a52));
+scene.add(hemi);
+const moonLight = new THREE.DirectionalLight(0, .8);
+moonLight.color.copy(linear(0xb4d0ff));
 moonLight.position.set(-6, 10, 5);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.set(1024, 1024);
+moonLight.shadow.bias = -.0012; moonLight.shadow.normalBias = .03;
 Object.assign(moonLight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
 scene.add(moonLight);
-const glowLight = new THREE.PointLight(0xffa850, 1.5, 13, 1.6);
-glowLight.position.set(0, 2.2, 2.6);
+const glowLight = new THREE.PointLight(0, 1.5, 15, 1.7);
+glowLight.color.copy(linear(0xffa04a));
+glowLight.position.set(0, 1.9, 3.4);
 scene.add(glowLight);
+const flashLight = new THREE.PointLight(0xffffff, 0, 34, 1.2); // 불꽃이 터지면 마을이 그 색으로 물든다
+scene.add(flashLight);
+
+// 후처리: 장면을 HDR로 그린 뒤 밝은 부분만 번지게 하고, 필름 같은 색으로 마무리한다
+const post = (() => {
+  const gl = renderer.getContext();
+  const direct = () => { // 지원하지 않는 기기는 색 보정만 하고 바로 그린다
+    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+    return { resize() {}, draw() { renderer.render(scene, camera); } };
+  };
+  if (!renderer.capabilities.isWebGL2) return direct();
+  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
+  const opts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  const probe = new THREE.WebGLRenderTarget(4, 4, opts);
+  renderer.setRenderTarget(probe);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  renderer.setRenderTarget(null); probe.dispose();
+  if (!ok) return direct();
+
+  const main = new THREE.WebGLMultisampleRenderTarget(4, 4, opts);
+  main.samples = 4;
+  const LEVELS = 6, down = [], up = [];
+  for (let i = 0; i < LEVELS; i++) { down.push(new THREE.WebGLRenderTarget(4, 4, Object.assign({ depthBuffer: false }, opts))); up.push(new THREE.WebGLRenderTarget(4, 4, Object.assign({ depthBuffer: false }, opts))); }
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), stage = new THREE.Scene();
+  const tri = new THREE.BufferGeometry();
+  tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const quad = new THREE.Mesh(tri); quad.frustumCulled = false; stage.add(quad);
+  const pass = (uniforms, body) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'varying vec2 vUv; uniform sampler2D a; uniform vec2 px;\n' + body });
+  const U = o => Object.assign({ a: { value: null }, px: { value: new THREE.Vector2() } }, o);
+  const downMat = pass(U({ first: { value: 0 } }), `uniform float first;
+    vec3 tap(vec2 o) { vec3 c = min(texture2D(a, vUv + o * px).rgb, vec3(24.)); if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.75, 1.7, l); c /= 1. + l * .05; } return c; }
+    void main() { gl_FragColor = vec4(tap(vec2(0.)) * .25 + (tap(vec2(-1.)) + tap(vec2(1.)) + tap(vec2(-1., 1.)) + tap(vec2(1., -1.))) * .125
+      + (tap(vec2(-2., 0.)) + tap(vec2(2., 0.)) + tap(vec2(0., 2.)) + tap(vec2(0., -2.))) * .0625, 1.); }`);
+  const upMat = pass(U({ b: { value: null } }), `uniform sampler2D b;
+    vec3 s(float x, float y) { return texture2D(a, vUv + vec2(x, y) * px).rgb; }
+    void main() { vec3 c = s(0., 0.) * 4. + (s(-1., 0.) + s(1., 0.) + s(0., 1.) + s(0., -1.)) * 2. + s(-1., -1.) + s(1., 1.) + s(-1., 1.) + s(1., -1.);
+      gl_FragColor = vec4(c / 16. * .92 + texture2D(b, vUv).rgb, 1.); }`);
+  const endMat = pass(U({ b: { value: null }, time: { value: 0 } }), `uniform sampler2D b; uniform float time;
+    void main() {
+      vec3 c = texture2D(a, vUv).rgb + texture2D(b, vUv).rgb * .15;
+      float v = length((vUv - .5) * vec2(.9, 1.)); c *= 1. - smoothstep(.35, .85, v) * .5;
+      c *= 1.12;
+      c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
+      c = mix(c, c * c * (3. - 2. * c), .22);
+      c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
+      c += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 90.;
+      gl_FragColor = vec4(c, 1.);
+    }`);
+  function run(material, source, target) {
+    material.uniforms.a.value = source.texture;
+    material.uniforms.px.value.set(1 / source.width, 1 / source.height);
+    quad.material = material;
+    renderer.setRenderTarget(target); renderer.render(stage, cam);
+  }
+  return {
+    resize(w, h) {
+      main.setSize(w, h);
+      for (let i = 0; i < LEVELS; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); down[i].setSize(w, h); up[i].setSize(w, h); }
+    },
+    draw(t) {
+      renderer.setRenderTarget(main); renderer.render(scene, camera);
+      const keep = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false;
+      for (let i = 0; i < LEVELS; i++) { downMat.uniforms.first.value = i ? 0 : 1; run(downMat, i ? down[i - 1] : main, down[i]); }
+      let from = down[LEVELS - 1];
+      for (let i = LEVELS - 2; i >= 0; i--) { upMat.uniforms.b.value = down[i].texture; run(upMat, from, up[i]); from = up[i]; }
+      endMat.uniforms.b.value = from.texture; endMat.uniforms.time.value = t % 10;
+      run(endMat, main, null);
+      renderer.shadowMap.needsUpdate = keep;
+    }
+  };
+})();
 
 const mats = {};
 function mat(color, extra) {
@@ -221,6 +306,7 @@ const DOT = (() => {
 })();
 function glow(parent, x, y, z, color, size, opacity = 1) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.material.color.convertSRGBToLinear(); s.material.userData.ready = true;
   s.position.set(x, y, z); s.scale.setScalar(size); parent.add(s);
   return s;
 }
@@ -276,7 +362,7 @@ const wish = () => (wishes.length || (wishes = WISHES.slice().sort(() => Math.ra
 /* ---------- 전구: 아래에서 위로 차례로 켜지고, 음악 박자에 맞춰 물결친다 ---------- */
 const lightData = { pos: [], color: [], size: [], phase: [] };
 function bulb(x, y, z, color, size) {
-  const c = new THREE.Color(color);
+  const c = linear(color);
   lightData.pos.push(x, y, z); lightData.color.push(c.r, c.g, c.b);
   lightData.size.push(size); lightData.phase.push(Math.random() * 6.28);
 }
@@ -306,51 +392,151 @@ function makeBulbs() {
       uniform sampler2D map; varying vec3 vColor; varying float vA;
       void main() {
         float a = texture2D(map, gl_PointCoord).a;
-        gl_FragColor = vec4(mix(vColor, vec3(1.0), smoothstep(0.75, 1.0, a) * 0.6), a * vA);
+        float core = smoothstep(0.55, 0.95, a);
+        gl_FragColor = vec4((vColor * 1.5 + mix(vColor, vec3(1.0), 0.45) * core * 7.0) * a * vA, 1.0);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
       }`
   }));
   p.frustumCulled = false;
   scene.add(p);
 }
 
-/* ---------- 큰 트리: 바늘잎 가지 수천 개 ---------- */
-const TOP = 6.6;
-let waveAt = -99, partyAt = -99, taps = 0;
-function bigTree() {
-  cyl(.22, .42, 1.4, 0x3d281b, scene, 0, .7, 0);
-  cone(1.25, 4.9, 0x0c2c20, scene, 0, 3.35, 0, 24);
-  const geo = new THREE.ConeGeometry(.11, .62, 5);
-  geo.rotateX(Math.PI / 2); geo.translate(0, 0, .2);
-  const N = 2600;
-  const needles = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }), N);
-  const o = new THREE.Object3D(), c = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    const k = 1 - Math.sqrt(1 - i / N * .985);          // 아래쪽에 더 촘촘히
-    const y = .85 + k * 5.35, a = i * 2.39996;
-    const tier = 1 - ((k * 9) % 1);                      // 층층이 튀어나온 가지
-    const r = (2.45 * (1 - k) + .08) * (.78 + .3 * tier) * rand(.86, 1.04);
-    o.position.set(Math.cos(a) * r * .72, y, Math.sin(a) * r * .72);
-    o.lookAt(Math.cos(a) * r * 2, y - rand(.15, .7) * r, Math.sin(a) * r * 2);
-    o.scale.set(rand(.9, 1.5), rand(.6, 1), rand(.75, 1.25) * (1.15 - k * .55));
-    o.updateMatrix();
-    needles.setMatrixAt(i, o.matrix);
-    c.setHSL(rand(.39, .43), rand(.45, .6), rand(.11, .2) + tier * .05);
-    needles.setColorAt(i, c);
-  }
-  needles.castShadow = needles.receiveShadow = true;
-  scene.add(needles);
+/* ---------- 하늘: 별, 오로라 ---------- */
+const shared = { time: { value: 0 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 20), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: { time: shared.time, fogc: { value: FOG } },
+  vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `
+    varying vec3 d; uniform float time; uniform vec3 fogc;
+    float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+    void main() {
+      vec3 n = normalize(d); float y = n.y, a = atan(n.x, -n.z);
+      vec3 c = mix(fogc, vec3(.0045, .013, .036), smoothstep(-.02, .3, y));
+      c = mix(c, vec3(.0012, .003, .012), smoothstep(.25, .8, y));
+      for (int k = 0; k < 2; k++) { // 별
+        float s = k == 0 ? 70. : 130.; vec2 g = vec2(a * cos(asin(y)), y) * s, id = floor(g); float h = hash(id + float(k) * 7.);
+        vec2 o = fract(g) - .5 - (vec2(hash(id + 3.), hash(id + 9.)) - .5) * .6;
+        c += step(.9, h) * smoothstep(.14, 0., length(o)) * (.6 + .4 * sin(time * (1. + h * 3.) + h * 90.)) * vec3(.85, .92, 1.1) * (k == 0 ? 1.5 : .6) * smoothstep(.03, .2, y);
+      }
+      float w = a * 2.2 + noise(vec2(a * 1.6 + time * .03, time * .05)) * 1.6; // 오로라 커튼
+      float base = .17 + .06 * sin(w * 1.3 + time * .08) + .03 * noise(vec2(a * 6., time * .1));
+      float lift = (y - base) / .2;
+      float rays = .45 + .55 * noise(vec2(a * 24. + time * .12, time * .15));
+      float curtain = smoothstep(0., .12, lift) * exp(-max(lift, 0.) * 2.3) * rays * smoothstep(.25, .7, noise(vec2(a * 1.4 - time * .02, 4.)));
+      c += curtain * mix(vec3(.03, .34, .2), vec3(.12, .1, .3), clamp(lift * .9, 0., 1.)) * .75;
+      gl_FragColor = vec4(c, 1.);
+      #include <tonemapping_fragment>
+      #include <encodings_fragment>
+    }`
+}));
+sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 
-  const radius = y => 2.45 * (1 - (y - .85) / 5.35) + .12;
-  for (let i = 0; i < 300; i++) { // 나선형 전구줄
-    const k = i / 300, y = 1 + k * 5.1, a = k * Math.PI * 15, r = radius(y) * 1.03;
-    bulb(Math.cos(a) * r, y + Math.sin(i * 1.7) * .05, Math.sin(a) * r, 0xffc466, .15);
+const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+// 기찻길 안쪽은 평평하고, 바깥은 완만한 눈 언덕
+const groundY = (x, z) => smooth(4.8, 9, Math.hypot(x, z)) * (.3 * Math.sin(x * .36 + 1) * Math.cos(z * .31) + .16 * Math.sin(x * .8 + z * .55) + .12);
+
+// 유리구슬과 금속에 비칠 작은 마을
+const reflections = (() => {
+  const world = new THREE.Scene(), gen = new THREE.PMREMGenerator(renderer);
+  const add = (geo, r, g, b, x = 0, y = 0, z = 0, side) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: side || THREE.FrontSide })); m.material.color.setRGB(r, g, b); m.position.set(x, y, z); world.add(m); };
+  add(new THREE.SphereGeometry(20, 16, 12), .02, .05, .11, 0, 0, 0, THREE.BackSide);
+  add(new THREE.CylinderGeometry(19, 19, .1, 24), .22, .32, .46, 0, -4, 0);
+  for (let i = 0; i < 16; i++) { const a = i * 2.4; add(new THREE.SphereGeometry(.7, 8, 8), 6, 3.2, 1, Math.cos(a) * 9, -2 + (i % 5) * 1.6, Math.sin(a) * 9); }
+  add(new THREE.SphereGeometry(2, 12, 12), 5, 5.4, 6, -9, 11, 6);
+  const tex = gen.fromScene(world, .02).texture;
+  gen.dispose();
+  return tex;
+})();
+
+/* ---------- 큰 트리: 눈 쌓인 전나무 가지 ---------- */
+const TOP = 6.62;
+let waveAt = -99, partyAt = -99, taps = 0;
+const treeRadius = y => 2.5 * Math.pow(clamp01(1 - (y - .75) / 5.75), .9) + .05;
+function frondTexture(snowy) { // 가지 하나를 바늘잎까지 그린다
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  const g = c.getContext('2d'); g.lineCap = 'round';
+  const needle = (x, y, a, len, top) => {
+    const l = rand(17, 34) + top * 8;
+    g.strokeStyle = `hsl(${rand(112, 146)},${rand(34, 50)}%,${l * .86}%)`; g.lineWidth = rand(2.2, 3.6);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len); g.stroke();
+  };
+  const twig = (x, y, a, len, size) => {
+    g.strokeStyle = '#3a2a1c'; g.lineWidth = size * .2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len); g.stroke();
+    for (let i = 0; i < len; i += 2.6) for (const s of [-1, 1]) {
+      const k = i / len, px = x + Math.sin(a) * i, py = y - Math.cos(a) * i;
+      needle(px, py, a + s * rand(.55, 1.05), size * (1.05 - k * .45), k);
+    }
+    needle(x + Math.sin(a) * len, y - Math.cos(a) * len, a, size, 1);
+  };
+  for (let i = 0; i < 11; i++) {
+    const k = i / 11, y = 470 - k * 390, len = 112 * (1 - k * .72) * rand(.88, 1.08);
+    for (const s of [-1, 1]) twig(128, y, s * rand(.72, .95), len, 19);
   }
-  const shiny = [0x9c1f2b, 0xc9a14a, 0xd8dde4, 0x7a1420].map(col =>
-    new THREE.MeshStandardMaterial({ color: col, metalness: .75, roughness: .22, emissive: col, emissiveIntensity: .25 }));
-  for (let i = 0; i < 90; i++) { // 유리 장식
-    const y = 1.15 + (1 - Math.sqrt(1 - i / 90 * .93)) * 5, a = i * 2.39996 + 1, r = radius(y) * .99;
-    ball(rand(.075, .125), shiny[i % 4], scene, Math.cos(a) * r, y, Math.sin(a) * r, 14);
-    if (i % 2) bulb(Math.cos(a + .35) * r * 1.02, y + .14, Math.sin(a + .35) * r * 1.02, i % 4 === 1 ? 0xff6a55 : 0xfff2cf, .2);
+  twig(128, 505, 0, 470, 22);
+  if (snowy) { // 이미 그린 잎 위에만 눈을 얹는다
+    g.globalCompositeOperation = 'source-atop';
+    const dab = (x, y, r) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(240,247,255,.96)'); q.addColorStop(.6, 'rgba(226,238,252,.8)'); q.addColorStop(1, 'rgba(220,235,250,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    for (let i = 0; i < 26; i++) { const k = i / 26; dab(128 + rand(-10, 10), 470 - k * 440, rand(20, 34)); }
+    for (let i = 0; i < 46; i++) { const k = Math.random(), s = Math.random() < .5 ? -1 : 1, o = rand(18, 95) * (1 - k * .7); dab(128 + s * o, 450 - k * 380 - o * .85, rand(12, 25)); }
+  }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+  return t;
+}
+function bigTree() {
+  cyl(.2, .36, 1.5, 0x3d281b, scene, 0, .6, 0);
+  const inside = cone(1.72, 5.2, 0x06130e, scene, 0, 3.45, 0, 24); inside.receiveShadow = false;
+  const geo = new THREE.PlaneGeometry(1, 1, 4, 6);
+  geo.rotateX(Math.PI / 2); geo.translate(0, 0, .5); // 길이 방향이 +z
+  const gp = geo.attributes.position, gn = geo.attributes.normal, uv = geo.attributes.uv;
+  for (let i = 0; i < gp.count; i++) {
+    const x = gp.getX(i), z = gp.getZ(i);
+    uv.setXY(i, x + .5, z);
+    gp.setY(i, .1 * Math.sin(z * 2.6) - .34 * z * z - Math.abs(x) * .3);
+    const n = new THREE.Vector3(x * 1.1, 1, .55 * z).normalize(); gn.setXYZ(i, n.x, n.y, n.z);
+  }
+  const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const s = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = s; }
+  const lists = [[], []], o = new THREE.Object3D(); o.rotation.order = 'YXZ';
+  const ROWS = 30;
+  for (let row = 0; row < ROWS; row++) {
+    const k = row / (ROWS - 1), y = .95 + k * 5.2, tier = 1 - ((k * 9.99) % 1), R = treeRadius(y) * (.86 + .2 * tier);
+    const n = Math.max(5, Math.round(R * 2 * Math.PI / .2));
+    for (let i = 0; i < n; i++) {
+      const len = Math.min(R + .06, rand(.75, 1.05) * (1.05 - k * .35)), a = (i + rand(-.35, .35)) / n * Math.PI * 2 + row * 1.7, base = Math.max(0, R - len * .9);
+      o.position.set(Math.sin(a) * base, y + rand(-.07, .07) + .1, Math.cos(a) * base);
+      o.rotation.set(rand(.02, .3) + (1 - k) * .08, a, rand(-.25, .25));
+      o.scale.set(len * rand(.62, .8), len, len);
+      o.updateMatrix();
+      lists[Math.random() < .14 + tier * .26 ? 1 : 0].push(o.matrix.clone());
+    }
+  }
+  for (let i = 0; i < 9; i++) { // 꼭대기 순: 별을 받쳐 준다
+    o.position.set(0, 5.95 + (i % 3) * .1, 0); o.rotation.set(-1.25 + (i % 3) * .28, i * 2.1, 0); o.scale.set(.26, .5, .5); o.updateMatrix(); lists[0].push(o.matrix.clone());
+  }
+  lists.forEach((list, snowy) => {
+    const map = frondTexture(!!snowy);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map, alphaTest: .42, side: THREE.DoubleSide, roughness: .85 }), list.length);
+    const c = new THREE.Color();
+    list.forEach((matrix, i) => { m.setMatrixAt(i, matrix); const v = rand(.75, 1.2); m.setColorAt(i, c.setRGB(v * rand(.9, 1.05), v, v * rand(.88, 1.02))); });
+    m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .42 });
+    m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+    scene.add(m);
+  });
+
+  for (let i = 0; i < 330; i++) { // 나선형 전구줄
+    const k = i / 330, y = 1.02 + (1 - Math.pow(1 - k, 1.25)) * 4.95, a = k * Math.PI * 17, r = treeRadius(y) * 1.03 + .03;
+    bulb(Math.cos(a) * r, y - .06 + Math.sin(i * 1.7) * .05, Math.sin(a) * r, 0xffb04a, .1);
+  }
+  const shiny = [0xb01526, 0xd9a63a, 0xdfe6ee, 0x0f6a54].map(col =>
+    new THREE.MeshStandardMaterial({ color: col, metalness: .92, roughness: .13, envMap: reflections, envMapIntensity: 1.7, emissive: col, emissiveIntensity: .07 }));
+  for (let i = 0; i < 96; i++) { // 유리 장식
+    const y = 1.05 + (1 - Math.sqrt(1 - i / 96 * .94)) * 5, a = i * 2.39996 + 1, r = treeRadius(y) * 1.02 + .02, s = rand(.08, .135) * (1.05 - y * .05);
+    ball(s, shiny[i % 4], scene, Math.cos(a) * r, y - .1, Math.sin(a) * r, 18);
+    cyl(s * .22, s * .26, s * .3, shiny[1], scene, Math.cos(a) * r, y - .1 + s * 1.08, Math.sin(a) * r, 8);
+    if (i % 2) bulb(Math.cos(a + .35) * r, y + .1, Math.sin(a + .35) * r, i % 4 === 1 ? 0xff4a38 : 0xffe9c0, .12);
   }
   touchable(scene, new THREE.ConeGeometry(2.3, 5.2, 12), 0, 3.5, 0, (x, y) => {
     waveAt = now();
@@ -366,15 +552,14 @@ function bigTree() {
 
 let star, starGlow;
 function topStar() {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .15 : .42;
-    shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-  }
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: .08, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 2 });
-  geo.translate(0, 0, -.04);
-  star = mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffdf8a, emissive: 0xffb830, emissiveIntensity: .9, metalness: .4, roughness: .3 }), scene, 0, TOP, 0);
-  starGlow = glow(scene, 0, TOP, 0, 0xffd27a, 2.6, .8);
+  const ring = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .17 : .44; return [Math.cos(a) * r, Math.sin(a) * r, 0]; });
+  const pts = [];
+  ring.forEach((p, i) => { const q = ring[(i + 1) % 10]; pts.push(...p, ...q, 0, 0, .15, ...q, ...p, 0, 0, -.15); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); geo.computeVertexNormals();
+  star = mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffd070, emissive: 0xffa42a, emissiveIntensity: .9, metalness: .85, roughness: .22, envMap: reflections, envMapIntensity: 2 }), scene, 0, TOP, 0);
+  star.userData.keep = true;
+  starGlow = glow(scene, 0, TOP, 0, 0xffb950, 2.6, .5);
   touchable(scene, new THREE.SphereGeometry(.6, 8, 8), 0, TOP, 0, (x, y) => {
     say('소원 하나 빌어보세요', x, y + 70);
     emit(x, y, 'star', 60, 1.2);
@@ -440,13 +625,67 @@ function penguin(i, n) {
   });
   for (const x of [-.11, .11]) box(.14, .05, .22, 0xe8942c, p, x, .025, .08);
   const me = { p, body, flippers, angle: i / n * Math.PI * 2, i, flipAt: -99 };
+  Object.assign(me, { mode: 'dance', pos: new THREE.Vector3(), vel: new THREE.Vector3(), target: new THREE.Vector3(), plane: new THREE.Plane(), swing: 0, swingV: 0, squash: 0, bounces: 0 });
   dancers.push(me);
-  touchable(p, new THREE.SphereGeometry(.75, 8, 8), 0, .6, 0, (x, y) => {
+  const skin = touchable(p, new THREE.SphereGeometry(.8, 8, 8), 0, .6, 0, (x, y) => {
     me.flipAt = now();
     emit(x, y, 'star', 14, .8);
     say(pickOne(['반가워요!', '눈 구경 같이 해요', '따뜻하게 입었죠?', '야호!']), x, y - 20);
     arpeggio([1175, 1568, 1976], .06);
   });
+  skin.userData.penguin = me;
+}
+
+const toScreen = v => { const q = v.clone().project(camera); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; };
+function grab(d, x, y) {
+  d.mode = 'held'; d.pos.copy(d.p.position); d.target.copy(d.pos); d.vel.set(0, 0, 0); d.bounces = 0; d.cheered = false;
+  d.plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), d.pos);
+}
+function dragPenguin(d, x, y) {
+  aim(x, y);
+  if (!ray.ray.intersectPlane(d.plane, d.target)) return;
+  d.target.y = Math.min(11, Math.max(0, d.target.y - .55)); // 머리 쪽을 잡은 느낌
+  const r = Math.hypot(d.target.x, d.target.z); if (r > 11) { d.target.x *= 11 / r; d.target.z *= 11 / r; }
+}
+function letGo(d) { d.mode = 'fall'; d.vel.clampLength(0, 6); if (d.pos.y > 1) arpeggio([1568, 1397, 1175, 988, 880], .1); }
+function flyPenguin(d, dt, t, home) { // 잡힘 → 날갯짓하며 낙하 → 통통 → 제자리로 뒤뚱뒤뚱
+  const P = d.pos, V = d.vel;
+  let flap = 0;
+  if (d.mode === 'held') {
+    const before = P.clone();
+    P.lerp(d.target, 1 - Math.exp(-dt * 13));
+    V.copy(P).sub(before).divideScalar(Math.max(dt, .004));
+    flap = 26;
+    if (!d.cheered && P.y > 1.6) { d.cheered = true; say(pickOne(['우와아아!', '나 날고 있어요!', '높다 높아!']), ...toScreen(P)); arpeggio([880, 1175, 1568, 2093], .07); }
+  } else if (d.mode === 'fall') {
+    V.y = Math.max(V.y - 7 * dt, d.bounces ? -9 : -2.6); // 처음엔 날개를 파닥여 천천히 내려온다
+    V.x *= 1 - dt * 1.4; V.z *= 1 - dt * 1.4;
+    P.addScaledVector(V, dt);
+    if (!d.bounces) { P.x += Math.sin(t * 5 + d.i) * dt * .7; flap = 34; }
+    const r = Math.hypot(P.x, P.z), y = groundY(P.x, P.z);
+    if (r < 2.9) { const k = (2.9 - r) * Math.min(1, dt * 6) / Math.max(r, .01); P.x += P.x * k; P.z += P.z * k; } // 트리 속으로 떨어지지 않게
+    if (P.y <= y) {
+      P.y = y; d.squash = 1;
+      const [sx, sy] = toScreen(P); emit(sx, sy, 'dust', d.bounces ? 8 : 34, d.bounces ? .4 : .8);
+      if (!d.bounces) { if (d.cheered) say(pickOne(['폭신~', '또 해줘요!', '눈이 푹신해요', '헤헤, 재밌다']), sx, sy - 40); arpeggio([330, 494], .06); navigator.vibrate && navigator.vibrate(25); }
+      if (++d.bounces > 3) d.mode = 'walk'; else V.y = [0, 2.5, 1.7, 1][d.bounces];
+    }
+  } else {
+    const go = home.clone().sub(P).setY(0), far = go.length();
+    if (far < .12) { d.mode = 'dance'; d.p.scale.setScalar(.52); d.p.rotation.z = 0; return; }
+    P.addScaledVector(go.normalize(), Math.min(far, dt * 1.9)); P.y = groundY(P.x, P.z) + Math.abs(Math.sin(t * 13)) * .06;
+    d.p.rotation.y = Math.atan2(go.x, go.z);
+  }
+  const side = V.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0));
+  d.swingV += ((d.mode === 'held' ? -side * 9 : 0) - d.swing * 70 - d.swingV * 5) * dt; d.swing = Math.max(-1.3, Math.min(1.3, d.swing + d.swingV * dt));
+  d.squash = Math.max(0, d.squash - dt * 4);
+  const q = Math.sin(d.squash * Math.PI) * .4;
+  d.p.scale.set(.52 * (1 + q * .6), .52 * (1 - q), .52 * (1 + q * .6));
+  d.p.position.copy(P);
+  if (d.mode !== 'walk') d.p.rotation.y = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
+  d.p.rotation.z = d.mode === 'walk' ? Math.sin(t * 13) * .16 : d.swing + (d.mode === 'fall' && !d.bounces ? Math.sin(t * 5 + d.i) * .2 : 0);
+  d.body.rotation.set(0, 0, 0); d.body.position.set(0, 0, 0);
+  d.flippers.forEach((f, j) => f.rotation.z = (j ? 1 : -1) * (flap ? 1.35 + Math.sin(t * flap) * .75 : .5));
 }
 
 /* ---------- 기차 ---------- */
@@ -488,18 +727,32 @@ const puffs = [];
 let puffWait = 0;
 
 /* ---------- 마을과 눈밭 ---------- */
+const windowLit = new THREE.MeshBasicMaterial(); windowLit.color.setRGB(3.4, 1.65, .5); windowLit.userData.ready = true;
+const SNOW = 0xe6eff8;
 function house(a, r, s, wall) {
-  const g = new THREE.Group(); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.rotation.y = a + Math.PI; g.scale.setScalar(s); scene.add(g);
+  const x0 = Math.sin(a) * r, z0 = Math.cos(a) * r;
+  const g = new THREE.Group(); g.position.set(x0, groundY(x0, z0) - .04, z0); g.rotation.y = a + Math.PI; g.scale.setScalar(s); g.userData.still = true; scene.add(g);
   box(1.3, .85, 1, wall, g, 0, .42, 0);
-  const roof = cyl(.02, 1.05, .7, 0xdbe6ef, g, 0, 1.2, 0, 4); roof.rotation.y = Math.PI / 4; roof.scale.set(1.02, 1, .84);
-  box(.18, .45, .18, 0x2b2320, g, .38, 1.35, -.1);
-  const lit = new THREE.MeshBasicMaterial({ color: 0xffc870 });
-  for (const x of [-.38, .38]) {
-    box(.26, .26, .02, lit, g, x, .48, .51);
-    box(.02, .26, .03, 0x2b2320, g, x, .48, .51); box(.26, .02, .03, 0x2b2320, g, x, .48, .51);
-    glow(g, x, .48, .6, 0xff9d3c, .8, .55);
+  for (let i = 0; i < 5; i++) box(1.32, .012, 1.02, 0x1d1a1a, g, 0, .14 + i * .16, 0); // 통나무 결
+  const gable = new THREE.Shape(); gable.moveTo(-.5, 0); gable.lineTo(.5, 0); gable.lineTo(0, .5);
+  const gg = new THREE.ExtrudeGeometry(gable, { depth: 1.3, bevelEnabled: false }); gg.rotateY(Math.PI / 2); gg.translate(-.65, .85, 0);
+  mesh(gg, wall, g);
+  for (const d of [-1, 1]) { // 지붕과 두툼한 눈
+    box(1.56, .06, .84, 0x2b2320, g, 0, 1.1, d * .3).rotation.x = d * .785;
+    box(1.6, .13, .84, SNOW, g, 0, 1.18, d * .32).rotation.x = d * .785;
+    const edge = cyl(.075, .075, 1.6, SNOW, g, 0, .9, d * .61, 10); edge.rotation.z = Math.PI / 2;
   }
-  box(.24, .46, .03, 0x2b2320, g, 0, .24, .51);
+  const ridge = cyl(.1, .1, 1.6, SNOW, g, 0, 1.44, 0, 10); ridge.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 9; i++) cone(.022, rand(.08, .2), 0xcfe4f7, g, -.7 + i * .175, .8, .63, 6).rotation.x = Math.PI;
+  box(.2, .5, .2, 0x5a332a, g, .4, 1.45, -.2); box(.25, .07, .25, SNOW, g, .4, 1.72, -.2);
+  for (const x of [-.4, .4]) {
+    box(.32, .32, .02, 0xd9cbb0, g, x, .46, .505); box(.26, .26, .03, windowLit, g, x, .46, .51);
+    box(.02, .26, .045, 0x2b2320, g, x, .46, .51); box(.26, .02, .045, 0x2b2320, g, x, .46, .51);
+    box(.36, .05, .08, SNOW, g, x, .3, .53);
+    glow(g, x, .4, .62, 0xff8a30, 1.1, .3);
+  }
+  box(.26, .5, .03, 0x7a1a20, g, 0, .25, .51); ball(.018, 0xe0b050, g, .08, .25, .54, 6);
+  mesh(new THREE.TorusGeometry(.07, .024, 6, 16), 0x1f6b45, g, 0, .37, .54);
   g.updateMatrixWorld();
   for (let i = 0; i <= 10; i++) {
     const v = g.localToWorld(new THREE.Vector3(-.7 + i * .14, .9 - Math.sin(i / 10 * Math.PI) * .06, .55));
@@ -509,7 +762,7 @@ function house(a, r, s, wall) {
 // 가장자리가 들쭉날쭉한 가지층을 여러 겹 쌓고, 위쪽에 눈 색을 칠한 소나무
 function pineGeometry() {
   const pos = [], col = [], c = new THREE.Color(), snowColor = new THREE.Color(0xdcebf7), TIERS = 6, SEG = 18;
-  const push = (v, color) => { pos.push(v.x, v.y, v.z); col.push(color.r, color.g, color.b); };
+  const push = (v, color) => { pos.push(v.x, v.y, v.z); { const l = color.clone().convertSRGBToLinear(); col.push(l.r, l.g, l.b); } };
   for (let t = 0; t < TIERS; t++) {
     const k = t / (TIERS - 1), radius = .78 * (1 - k * .74), base = .34 + k * 1.55, height = .62 - k * .16, twist = rand(0, 6.28);
     const rings = [0, 1, 2].map(level => Array.from({ length: SEG }, (_, i) => {
@@ -521,7 +774,7 @@ function pineGeometry() {
     rings.push(Array(SEG).fill(new THREE.Vector3(0, base + height, 0)));
     const shade = level => {
       c.setHSL(rand(.41, .45), rand(.32, .45), rand(.09, .15) + k * .03);
-      const snow = [.04, .3, .72, 1][level] * rand(.6, 1.1);
+      const snow = [.12, .5, .95, 1][level] * rand(.6, 1.1);
       return c.clone().lerp(snowColor, Math.min(1, snow));
     };
     const colors = rings.map((ring, level) => ring.map(() => shade(level)));
@@ -553,7 +806,7 @@ function forest(houses) {
     const mine = spots.filter((_, i) => i % 3 === v);
     const trees = new THREE.InstancedMesh(pineGeometry(), material, mine.length);
     mine.forEach((p, i) => {
-      o.position.set(p.x, 0, p.z); o.rotation.y = rand(0, 6.28); o.scale.set(p.s, p.s * rand(.95, 1.3), p.s); o.updateMatrix();
+      o.position.set(p.x, groundY(p.x, p.z) - .05, p.z); o.rotation.y = rand(0, 6.28); o.scale.set(p.s, p.s * rand(.95, 1.3), p.s); o.updateMatrix();
       trees.setMatrixAt(i, o.matrix);
     });
     trees.receiveShadow = true;
@@ -561,12 +814,40 @@ function forest(houses) {
     scene.add(trees);
   });
   // 나무 밑에 소복이 쌓인 눈
-  const drift = mat(0x9fbbd4);
-  spots.forEach(p => { ball(.5 * p.s, drift, scene, p.x, -.02, p.z, 10).scale.y = .16; });
+  const drift = mat(0xc3d2e2);
+  spots.forEach(p => { ball(.5 * p.s, drift, scene, p.x, groundY(p.x, p.z) - .02, p.z, 10).scale.y = .16; });
 }
 function village() {
-  const snow = new THREE.Mesh(new THREE.CircleGeometry(60, 80), new THREE.MeshStandardMaterial({ color: 0x8facc6, roughness: 1 }));
-  snow.rotation.x = -Math.PI / 2; snow.receiveShadow = true; scene.add(snow);
+  const land = new THREE.RingGeometry(.001, 60, 96, 70); land.rotateX(-Math.PI / 2);
+  const lp = land.attributes.position;
+  for (let i = 0; i < lp.count; i++) lp.setY(i, groundY(lp.getX(i), lp.getZ(i)));
+  land.computeVertexNormals();
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xb2c5da, roughness: .95 });
+  snowMat.onBeforeCompile = s => { // 잔물결과, 보는 각도에 따라 반짝이는 눈 결정
+    s.uniforms.time = shared.time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vW; uniform float time;
+      float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
+      float bump(vec2 p) { return vn(p * 1.3) * .6 + vn(p * 4.) * .22 + vn(p * 13.) * .06; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 e = vec2(.06, 0.); float b = bump(vW.xz); vec3 n = normalize(vec3(b - bump(vW.xz + e.xy), .13, b - bump(vW.xz + e.yx)));
+        normal = normalize(mix(normal, (viewMatrix * vec4(n, 0.)).xyz, .5)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec2 g = vW.xz * 17., id = floor(g); float h = h21(id); vec2 o = fract(g) - .5 - (vec2(h21(id + 5.), h21(id + 8.)) - .5) * .7;
+        float tw = pow(.5 + .5 * sin(h * 700. + dot(cameraPosition, vec3(2.1, 1.7, 2.6)) + time * (.5 + h)), 16.);
+        totalEmissiveRadiance += step(.72, h) * smoothstep(.13, 0., length(o)) * tw * vec3(1.6, 1.9, 2.4) * smoothstep(26., 8., length(vW.xz)); }`);
+  };
+  const snow = new THREE.Mesh(land, snowMat);
+  snow.userData.keep = true; snow.receiveShadow = true; scene.add(snow);
+  for (const a of [.62, -.62, 1.65, -1.65]) { // 가로등
+    const x = Math.sin(a) * 5.25, z = Math.cos(a) * 5.25, y = groundY(x, z);
+    cyl(.035, .05, 1.5, 0x151a20, scene, x, y + .75, z, 8); cyl(.09, .11, .1, 0x151a20, scene, x, y + .05, z, 8);
+    cyl(.1, .07, .2, windowLit, scene, x, y + 1.6, z, 6); cone(.15, .1, 0x151a20, scene, x, y + 1.75, z, 6); ball(.11, SNOW, scene, x, y + 1.78, z, 10).scale.y = .5;
+    mesh(new THREE.TorusGeometry(.1, .03, 6, 16), 0x1f6b45, scene, x, y + 1.3, z + .05);
+    glow(scene, x, y + 1.6, z, 0xff9a40, 1.5, .4);
+  }
   const walls = [0x6e2a2c, 0x2e4a5c, 0x5a4330, 0x34503f];
   const spots = [[2.25, 6.6], [2.75, 8.6], [3.5, 7.4], [4.05, 6.4], [1.75, 8.4], [4.55, 8.8], [3.1, 12], [.95, 9.5], [5.35, 9.2]]; // 앞쪽은 비운다
   spots.forEach(([a, r], i) => house(a, r, .9 + (i % 3) * .12, walls[i % 4]));
@@ -574,8 +855,17 @@ function village() {
 }
 
 /* ---------- 달, 산타 썰매 ---------- */
-const moon = new THREE.Mesh(new THREE.SphereGeometry(.9, 40, 40), new THREE.MeshBasicMaterial({ color: 0xf3ead0, fog: false }));
-glow(moon, 0, 0, 0, 0xcfe0ff, 5.5, .4); scene.add(moon);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(.8, 48, 48), new THREE.MeshBasicMaterial({ fog: false }));
+(() => { // 바다와 분화구가 있는 달
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); g.fillStyle = '#e9e2d0'; g.fillRect(0, 0, 512, 512);
+  const spot = (x, y, r, color, soft) => { const q = g.createRadialGradient(x, y, r * soft, x, y, r); q.addColorStop(0, color); q.addColorStop(1, 'rgba(150,145,140,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  for (let i = 0; i < 34; i++) spot(rand(0, 512), rand(130, 390), rand(24, 70), 'rgba(120,120,128,.34)', .1);
+  for (let i = 0; i < 170; i++) { const x = rand(0, 512), y = rand(60, 450), r = rand(2, 11); spot(x + r * .2, y + r * .2, r * 1.3, 'rgba(255,252,240,.5)', .5); spot(x, y, r, 'rgba(125,122,122,.5)', .3); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  moon.material.map = t; moon.material.color.setRGB(1.55, 1.5, 1.35); moon.material.userData.ready = true;
+})();
+glow(moon, 0, 0, 0, 0x9cc0ff, 5, .22); scene.add(moon);
 const sleigh = new THREE.Group(); scene.add(sleigh);
 const gallop = [];
 (() => {
@@ -711,7 +1001,8 @@ function sparkLines(count) {
   return lines;
 }
 function burst(x, y, z, kind = pickOne(Object.keys(KINDS))) {
-  const k = KINDS[kind], color = new THREE.Color(kind === 'willow' ? 0xffb545 : pickOne(HUES)), inner = new THREE.Color(pickOne(HUES)), sparks = [];
+  const k = KINDS[kind], hue = kind === 'willow' ? 0xffb545 : pickOne(HUES), color = linear(hue).multiplyScalar(3.2), inner = linear(pickOne(HUES)).multiplyScalar(3.2), sparks = [];
+  flashLight.color.copy(linear(hue)); flashLight.position.set(x, Math.max(3, y), z + 4); flashLight.intensity = 2.6;
   const tilt = new THREE.Euler(rand(-.7, .7), 0, rand(-.7, .7));
   for (let i = 0; i < k.n; i++) {
     let v, c = color;
@@ -725,7 +1016,7 @@ function burst(x, y, z, kind = pickOne(Object.keys(KINDS))) {
     }
     sparks.push({ p: new THREE.Vector3(x, y, z), v, c });
   }
-  const core = glow(scene, x, y, z, color, 3.2, .9); // 터지는 순간의 섬광
+  const core = glow(scene, x, y, z, hue, 3.2, .9); // 터지는 순간의 섬광
   bursts.push({ lines: sparkLines(k.n), sparks, k, kind, core, life: 0 });
   boom();
 }
@@ -738,13 +1029,14 @@ function firework(kind) {
   rocket((Math.random() < .5 ? -1 : 1) * rand(.3, .8) * v.halfW, rand(v.topY - 3.2, v.topY - .8), -4, kind);
 }
 function fireworks(dt) {
+  flashLight.intensity *= Math.exp(-dt * 2.1);
   rockets = rockets.filter(r => {
     r.life += dt;
     const k = clamp01(r.life / .9), at = x => 1 - Math.pow(1 - x, 2);
     const head = r.from.clone().lerp(r.to, at(k)), tail = r.from.clone().lerp(r.to, at(Math.max(0, k - .22)));
     const g = r.lines.geometry;
     g.attributes.position.array.set([head.x, head.y, head.z, tail.x, tail.y, tail.z]);
-    g.attributes.color.array.set([1, .85, .55, 0, 0, 0]);
+    g.attributes.color.array.set([5, 3.2, 1.2, 0, 0, 0]);
     g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
     if (k < 1) return true;
     scene.remove(r.lines); g.dispose(); r.lines.material.dispose();
@@ -783,14 +1075,61 @@ snowman(-3.1, 1.4);
 for (let i = 0; i < 6; i++) penguin(i, 6);
 makeBulbs();
 
+// 색을 선형으로 바꾸고, 움직이지 않는 조각들을 합쳐 그리는 횟수를 줄인다
+(() => {
+  const seen = new Set([ghost]);
+  scene.traverse(o => {
+    const m = o.material;
+    if (!m || seen.has(m)) return;
+    seen.add(m);
+    if (m.userData.ready || m.isShaderMaterial || m.vertexColors) return;
+    if (m.color && !m.map) m.color.convertSRGBToLinear();
+    if (m.emissive) m.emissive.convertSRGBToLinear();
+  });
+  scene.updateMatrixWorld(true);
+  const plain = new Set(Object.values(mats)), painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), jobs = new Map();
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.material === ghost || o.material.map || o.material.isShaderMaterial || o.userData.keep || o.children.length) return;
+    let home = o.parent; while (home.userData.still) home = home.parent;
+    const material = plain.has(o.material) ? painted : o.material;
+    if (!jobs.has(home)) jobs.set(home, new Map());
+    const list = jobs.get(home); if (!list.has(material)) list.set(material, []);
+    list.get(material).push(o);
+  });
+  jobs.forEach((list, home) => {
+    const back = home.matrixWorld.clone().invert();
+    list.forEach((parts, material) => {
+      const pos = [], nor = [], col = [];
+      for (const o of parts) {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(back.clone().multiply(o.matrixWorld));
+        const p = g.attributes.position.array, n = g.attributes.normal.array, c = o.material.color;
+        for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
+        if (material === painted) for (let i = 0; i < p.length; i += 3) col.push(c.r, c.g, c.b);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      if (col.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const m = new THREE.Mesh(geo, material); m.castShadow = parts[0].castShadow; m.receiveShadow = parts[0].receiveShadow;
+      parts.forEach(o => { o.parent.remove(o); o.geometry.dispose(); });
+      home.add(m);
+    });
+  });
+})();
+
 /* ---------- 연출 & 카메라 ---------- */
 let introAt = -99, yaw = 0, drift = 0, pitch = .2, zoom = 1, down = null, data = null, nextFirework = 0, starLit = true, head = 0;
 const clock = new THREE.Clock();
 const now = () => clock.elapsedTime;
 function frame() {
   const w = innerWidth, h = innerHeight, d = renderer.getPixelRatio();
-  renderer.setSize(w, h, false);
-  $('fx').width = w * d; $('fx').height = h * d;
+  const size = [w, h, d].join();
+  if (size !== frame.size) {
+    frame.size = size;
+    renderer.setSize(w, h, false);
+    post.resize(Math.round(w * d), Math.round(h * d));
+    $('fx').width = w * d; $('fx').height = h * d;
+  }
   // 제목과 아래쪽 편지 사이의 빈 공간 가운데에 트리를 둔다
   const cover = !$('editor').hidden ? $('editor').offsetHeight : !$('card').hidden ? h - $('card').offsetTop : 0;
   head = $('title').hidden ? 0 : $('title').offsetTop + $('title').offsetHeight * .75;
@@ -809,16 +1148,20 @@ function lens(dt) {
   v.topY = 3.4 + tan * (v.dist + 4) * (free / h);
   lightUniforms.scale.value = h * renderer.getPixelRatio() / (2 * tan);
   scene.fog.near = v.dist * zoom + 5; scene.fog.far = v.dist * zoom + 34;
-  const far = new THREE.Vector3(camera.position.x, 0, camera.position.z).multiplyScalar(-1).setLength(55).project(camera);
-  document.body.style.setProperty('--hz', Math.round((1 - far.y) / 2 * h) + 'px');
+
 }
 addEventListener('resize', frame);
 
 const cv = $('c'), ray = new THREE.Raycaster();
-function tap(x, y) {
-  ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera);
+const aim = (x, y) => ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera);
+function touched() {
   scene.updateMatrixWorld();
-  const hit = ray.intersectObjects(pickables)[0];
+  const hits = ray.intersectObjects(pickables);
+  return hits.find(q => q.object.userData.penguin && q.distance < hits[0].distance + 2.2) || hits[0];
+}
+function tap(x, y) {
+  aim(x, y);
+  const hit = touched();
   if (hit) return hit.object.userData.tap(x, y);
   // 빈 하늘: 누른 자리에 불꽃. 눈밭: 반짝이
   const p = ray.ray.at(camera.userData.dist + 2, new THREE.Vector3());
@@ -826,30 +1169,36 @@ function tap(x, y) {
   if (p.y > 1) burst(p.x, p.y, p.z);
   else emit(x, y, 'paper', 8, .5);
 }
-const ZOOM_MIN = .32, ZOOM_MAX = 1.9, fingers = new Map();
-let pinch = null, pan = 0;
+const ZOOM_MIN = .17, ZOOM_MAX = 2.2, fingers = new Map(), focus = new THREE.Vector3();
+let pinch = null, anchor = null, held = null, homing = false;
 const setZoom = z => { zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); };
 function spread() {
   const [a, b] = [...fingers.values()];
-  return { gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, mid: (a.y + b.y) / 2 };
+  return { gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
-const PAN_MIN = -2.9, PAN_MAX = 3.4;
-const clampPan = v => Math.min(PAN_MAX, Math.max(PAN_MIN, v));
-// 화면의 한 점이 트리 위치에서 어느 높이인지
-function heightAt(x, y) {
-  ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, camera);
-  return ray.ray.at(Math.hypot(camera.position.x, camera.position.z), new THREE.Vector3()).y;
+// 손가락 아래 있는 세상의 한 점. 확대하는 동안 이 점이 손가락을 따라다닌다
+function worldAt(x, y) {
+  aim(x, y);
+  const o = ray.ray.origin, d = ray.ray.direction, look = camera.getWorldDirection(new THREE.Vector3());
+  const middle = (new THREE.Vector3(focus.x, 3.4 + focus.y, focus.z).sub(o).dot(look)) / d.dot(look);
+  const floor = d.y < -.01 ? -o.y / d.y : Infinity;
+  return ray.ray.at(Math.max(1, Math.min(middle, floor)), new THREE.Vector3());
 }
+function drop() { if (held) { letGo(held); held = null; } }
 cv.addEventListener('pointerdown', e => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { cv.setPointerCapture(e.pointerId); } catch {}
+  homing = false;
   if (fingers.size === 1) {
     down = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
+    aim(e.clientX, e.clientY);
+    const hit = touched();
+    down.penguin = hit && hit.object.userData.penguin;
     emit(e.clientX, e.clientY, 'dust', 8, .4);
   } else if (fingers.size === 2) {
-    down = null; // 두 손가락은 누르기로 치지 않는다
-    const s = spread(), seen = pan * clamp01((1 - zoom) / .4);
-    pinch = Object.assign(s, { zoom, pan: seen, aim: clampPan(heightAt(s.x, s.mid) - 3.4) });
+    down = null; drop(); // 두 손가락은 누르기로 치지 않는다
+    const s = spread();
+    pinch = { gap: s.gap, zoom }; anchor = { at: worldAt(s.x, s.y), x: s.x, y: s.y };
   }
 });
 cv.addEventListener('pointermove', e => {
@@ -858,22 +1207,26 @@ cv.addEventListener('pointermove', e => {
   if (pinch && fingers.size >= 2) {
     const s = spread();
     setZoom(pinch.zoom * pinch.gap / s.gap);
-    // 벌릴수록 손가락이 가리킨 높이로 다가가고, 두 손가락을 끌면 위아래로 움직인다
-    const toward = clamp01((pinch.zoom - zoom) / .35);
-    pan = clampPan(pinch.pan + (pinch.aim - pinch.pan) * toward + (s.mid - pinch.mid) * .015);
+    anchor.x = s.x; anchor.y = s.y;
     return;
   }
   if (!down || down.id !== e.pointerId) return;
-  yaw -= (e.clientX - down.x) * .006;
-  pitch = Math.min(.6, Math.max(.05, pitch + (e.clientY - down.y) * .003));
+  if (down.penguin) {
+    if (!held && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) >= 10) { held = down.penguin; grab(held); $('hint').hidden = true; navigator.vibrate && navigator.vibrate(15); }
+    if (held) dragPenguin(held, e.clientX, e.clientY);
+    return;
+  }
+  yaw -= (e.clientX - down.x) * .006 * Math.min(1, .35 + zoom * .65);
+  pitch = Math.min(.75, Math.max(-.1, pitch + (e.clientY - down.y) * .003));
   down.x = e.clientX; down.y = e.clientY;
   emit(e.clientX, e.clientY, 'dust', 4, .35); // 손가락을 따라오는 별가루
 });
 function lift(e, cancelled) {
   fingers.delete(e.pointerId);
-  if (fingers.size < 2) pinch = null;
+  if (fingers.size < 2) pinch = anchor = null;
   if (!down || down.id !== e.pointerId) return;
-  if (!cancelled && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) < 10) {
+  if (held) drop();
+  else if (!cancelled && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) < 10) {
     navigator.vibrate && navigator.vibrate(15);
     $('hint').hidden = true;
     tap(e.clientX, e.clientY);
@@ -882,7 +1235,15 @@ function lift(e, cancelled) {
 }
 cv.addEventListener('pointerup', e => lift(e));
 cv.addEventListener('pointercancel', e => lift(e, true));
-cv.addEventListener('wheel', e => setZoom(zoom * Math.exp(e.deltaY * .0012)), { passive: true });
+let wheelEnd = 0;
+cv.addEventListener('wheel', e => {
+  homing = false;
+  if (!anchor) anchor = { at: worldAt(e.clientX, e.clientY) };
+  anchor.x = e.clientX; anchor.y = e.clientY;
+  setZoom(zoom * Math.exp(e.deltaY * .0012));
+  clearTimeout(wheelEnd); wheelEnd = setTimeout(() => { if (!pinch) anchor = null; }, 160);
+}, { passive: true });
+$('whole').onclick = () => { homing = true; };
 // 아이폰 사파리가 화면 전체를 확대하지 않게
 document.addEventListener('gesturestart', e => e.preventDefault());
 
@@ -902,8 +1263,8 @@ function animate(dt, t) {
   }
   starLit = lit;
   const flash = lit ? Math.max(0, 1 - (since - 4.3) / 1.2) : 0;
-  star.material.emissiveIntensity = lit ? .9 + flash : .05;
-  starGlow.material.opacity = lit ? .8 : 0;
+  star.material.emissiveIntensity = lit ? 1.5 + flash * 5 : .03;
+  starGlow.material.opacity = lit ? .2 + flash * .6 : 0;
   starGlow.scale.setScalar(2.4 + Math.sin(t * 3) * .25 + flash * 5);
   star.rotation.y = lit ? Math.sin(t * .9) * .5 : 0;
   glowLight.intensity = 1.5 * clamp01(since / 4) + flash;
@@ -943,6 +1304,7 @@ function animate(dt, t) {
   for (const a of arms) a.o.rotation.z = -a.d * 1.05 + Math.sin(beat) * .5;
   for (const d of dancers) {
     const a = d.angle - t * .16, hop = Math.abs(Math.sin(beat + d.i * Math.PI / 2)), flip = clamp01((t - d.flipAt) / .9);
+    if (d.mode !== 'dance') { flyPenguin(d, dt, t, new THREE.Vector3(Math.sin(a) * 3.45, 0, Math.cos(a) * 3.45)); continue; }
     d.p.position.set(Math.sin(a) * 3.45, hop * .14 + Math.sin(flip * Math.PI) * 1.2, Math.cos(a) * 3.45);
     d.p.rotation.y = a + Math.sin(beat / 2 + d.i) * .7;
     d.body.rotation.z = Math.sin(beat) * .17;
@@ -954,9 +1316,9 @@ function animate(dt, t) {
   }
 
   // 산타: 달 앞을 가로질러 지나간다
-  const u = (t / 13 + .42) % 1, moonX = -v.halfW * .55, moonY = v.topY - 1.5;
+  const u = (t / 13 + .42) % 1, moonX = -v.halfW * .64, moonY = v.topY - 2.5;
   moon.position.set(moonX, moonY, -5);
-  sleigh.position.set((u * 2.8 - 1.4) * (v.halfW + 1.4), moonY - .35 + Math.sin(u * 7) * .35, -3);
+  sleigh.position.set((u * 2.8 - 1.4) * (v.halfW + 1.4), moonY + .15 + Math.sin(u * 7) * .35, -3);
   sleigh.scale.setScalar(1.08); sleigh.rotation.y = -.22;
   for (const g of gallop) {
     const a = t * 9 + g.phase * 2;
@@ -977,20 +1339,48 @@ function animate(dt, t) {
   if (!down) drift += dt;
   const angle = yaw + Math.sin(drift * .13) * .32 - (1 - k) * 2.6;
   const final = v.dist * zoom, dist = 6 + (final - 6) * k, rise = ease(clamp01(since / 4.6));
-  const lookY = (since > 8 ? 3.4 : 1 + rise * 4.2 - k * 1.8) + pan * clamp01((1 - zoom) / .4); // 확대했을 때만 위아래 이동
-  // 아래쪽을 확대하면 트리 속이 아니라 앞마당의 펭귄과 선물을 바라본다
-  const near = 3.2 * clamp01(-pan / 2.6) * clamp01((1 - zoom) / .4);
-  const tilt = pitch + .34 * clamp01((1 - zoom) / .5); // 확대하면 기차 너머가 보이게 살짝 내려다본다
-  const camY = lookY + Math.sin(tilt) * dist * k - (1 - k) * .3;
-  camera.position.set(Math.sin(angle) * (Math.cos(tilt) * dist + near), Math.max(.7, camY), Math.cos(angle) * (Math.cos(tilt) * dist + near));
-  camera.lookAt(Math.sin(angle) * near, lookY, Math.cos(angle) * near);
+  const lookY = (since > 8 ? 3.4 : 1 + rise * 4.2 - k * 1.8);
+  const tilt = pitch + .3 * clamp01((1 - zoom) / .5); // 확대하면 기차 너머가 보이게 살짝 내려다본다
+  if (homing) { // 전체 보기로 스르륵
+    const q = Math.exp(-dt * 5); zoom = 1 + (zoom - 1) * q; yaw *= q; pitch = .2 + (pitch - .2) * q; focus.multiplyScalar(q);
+    if (Math.abs(zoom - 1) < .004 && focus.length() < .02) homing = false;
+  }
+  const place = () => {
+    const x = Math.sin(angle) * Math.cos(tilt) * dist + focus.x, z = Math.cos(angle) * Math.cos(tilt) * dist + focus.z, y = lookY + focus.y;
+    camera.position.set(x, Math.max(groundY(x, z) + .5, y + Math.sin(tilt) * dist * k - (1 - k) * .3), z);
+    camera.lookAt(focus.x, y, focus.z);
+    camera.updateMatrixWorld();
+  };
+  place();
+  if (anchor) for (let i = 0; i < 2; i++) { // 잡은 점이 손가락 밑에 그대로 있도록 화면을 옮긴다
+    aim(anchor.x, anchor.y);
+    const look = camera.getWorldDirection(new THREE.Vector3()), o = ray.ray.origin, d = ray.ray.direction;
+    const depth = anchor.at.clone().sub(o).dot(look) / d.dot(look);
+    focus.add(anchor.at).sub(ray.ray.at(depth, new THREE.Vector3()));
+    const r = Math.hypot(focus.x, focus.z), max = 10; if (r > max) { focus.x *= max / r; focus.z *= max / r; }
+    focus.y = Math.min(5, Math.max(-3.1, focus.y));
+    place();
+  }
+  $('title').style.opacity = zoom < .8 ? 0 : '';
+  $('whole').hidden = since < 8 || homing || (Math.abs(zoom - 1) < .12 && focus.length() < .5);
+}
+let frames = 0, slowFrom = 0, slowCount = 0;
+function adapt() { // 1초 넘게 버벅이면 해상도를 한 단계 낮춘다
+  const at = performance.now();
+  if (++slowCount < 50) return;
+  const ms = (at - slowFrom) / slowCount, d = renderer.getPixelRatio();
+  if (slowFrom && ms > 25 && ms < 400 && d > 1) { renderer.setPixelRatio(Math.max(1, d * .8)); frame(); }
+  slowFrom = at; slowCount = 0;
 }
 function loop() {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   lens(dt);
   animate(dt, t);
   drawFx(dt);
-  renderer.render(scene, camera);
+  shared.time.value = t; sky.position.copy(camera.position);
+  if (++frames % 2 || introAt > t - 8) renderer.shadowMap.needsUpdate = true;
+  post.draw(t);
+  adapt();
   requestAnimationFrame(loop);
 }
 
@@ -1120,7 +1510,7 @@ function typeOut(text) {
 }
 function play() {
   stopShow();
-  zoom = 1; pan = 0; yaw = 0; drift = 0; pitch = .2; taps = 0;
+  zoom = 1; focus.set(0, 0, 0); anchor = null; yaw = 0; drift = 0; pitch = .2; taps = 0;
   introAt = now();
   setMusic(true);
   $('title').classList.remove('in'); void $('title').offsetWidth; $('title').classList.add('in');
