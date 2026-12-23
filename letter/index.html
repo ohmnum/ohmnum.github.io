@@ -1511,8 +1511,7 @@ function typeOut(text) {
 function play() {
   stopShow();
   zoom = 1; focus.set(0, 0, 0); anchor = null; yaw = 0; drift = 0; pitch = .2; taps = 0;
-  introAt = now();
-  setMusic(true);
+  introAt = now(); // 음악은 봉투를 누를 때 이미 시작했으므로 여기서 다시 켜지 않는다
   $('title').classList.remove('in'); void $('title').offsetWidth; $('title').classList.add('in');
   $('cMsg').textContent = '';
   timers.push(setTimeout(() => {
@@ -1583,6 +1582,7 @@ function route() {
   $('title').classList.remove('in');
   introAt = -99;
   if (data) {
+    if (playing) setMusic(false);
     $('gateTitle').textContent = (data.to ? data.to + '님, ' : '') + '편지가 도착했어요!!';
     $('cTo').textContent = data.to ? data.to + '에게' : '메리 크리스마스';
     $('cFrom').textContent = data.from ? data.from + ' 보냄' : '';
