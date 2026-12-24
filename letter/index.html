@@ -1153,11 +1153,13 @@ makeBulbs();
 let introAt = -99, yaw = 0, drift = 0, pitch = .2, zoom = 1, down = null, data = null, nextFirework = 0, starLit = true, head = 0;
 const clock = new THREE.Clock();
 const now = () => clock.elapsedTime;
+let budget = 2.2e6; // 한 번에 그릴 픽셀 수의 상한. 4K 모니터에서도 폰과 비슷한 양만 그린다
 function frame() {
-  const w = innerWidth, h = innerHeight, d = renderer.getPixelRatio();
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, 2, Math.sqrt(budget / (w * h)));
   const size = [w, h, d].join();
   if (size !== frame.size) {
     frame.size = size;
+    renderer.setPixelRatio(d);
     renderer.setSize(w, h, false);
     post.resize(Math.round(w * d), Math.round(h * d));
     $('fx').width = w * d; $('fx').height = h * d;
@@ -1396,12 +1398,14 @@ function animate(dt, t) {
   $('title').style.opacity = zoom < .8 ? 0 : '';
   $('whole').hidden = since < 8 || homing || (Math.abs(zoom - 1) < .12 && focus.length() < .5);
 }
-let frames = 0, slowFrom = 0, slowCount = 0;
-function adapt() { // 1초 넘게 버벅이면 해상도를 한 단계 낮춘다
+let frames = 0, slowFrom = 0, slowCount = 0, slowRuns = 0;
+document.addEventListener('visibilitychange', () => { slowFrom = slowCount = slowRuns = 0; });
+function adapt() { // 버벅이면 느린 만큼 해상도를 낮춘다
   const at = performance.now();
-  if (++slowCount < 50) return;
-  const ms = (at - slowFrom) / slowCount, d = renderer.getPixelRatio();
-  if (slowFrom && ms > 25 && ms < 400 && d > 1) { renderer.setPixelRatio(Math.max(1, d * .8)); frame(); }
+  if (++slowCount < 12 || at - slowFrom < 700) return;
+  const ms = (at - slowFrom) / slowCount, drawn = innerWidth * innerHeight * renderer.getPixelRatio() ** 2;
+  slowRuns = slowFrom && ms > 21 && ms < 400 ? slowRuns + 1 : 0; // 한 번 멈칫한 것은 넘어간다
+  if (slowRuns > 1 && drawn > 7e5) { slowRuns = 0; budget = Math.max(7e5, drawn * Math.min(.8, Math.max(.4, 17 / ms))); frame(); }
   slowFrom = at; slowCount = 0;
 }
 function loop() {
