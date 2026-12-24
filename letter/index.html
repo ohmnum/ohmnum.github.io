@@ -157,12 +157,114 @@ const clamp01 = x => Math.min(1, Math.max(0, x));
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
 /* ---------- 링크 인코딩 ---------- */
+// 긴 편지용 한글 압축. 편지에 자주 나오는 말투를 미리 익혀 두고, 다음에 올 자모를 잘 맞힐수록 짧게 적는다(산술 부호화).
+// 주의: PRIMER나 아래 계산을 한 글자라도 바꾸면 이미 보낸 긴 편지가 열리지 않는다. 바꾸려면 앞 글자 '.' 대신 새 표시를 쓸 것
+const hangul = (() => {
+  const PRIMER = '메리 크리스마스! 올 한 해도 정말 고생 많았어. 따뜻한 연말 보내고 새해 복 많이 받아.\n항상 건강하고 행복하게 지내자. 우리 내년에도 자주 보고 맛있는 거 많이 먹자.\n늘 곁에 있어줘서 고마워요. 덕분에 즐거운 한 해였어요. 새해에는 좋은 일만 가득하길 바랄게요. 감기 조심하세요.\n네가 있어서 참 든든했어. 그때 도와준 거 아직도 기억하고 있어. 진짜 고마워 ㅋㅋㅋㅋ ㅎㅎㅎ ㅠㅠ\n안녕하세요, 잘 지내고 계신가요? 올해도 벌써 다 지나갔네요. 바쁘신데도 항상 챙겨 주셔서 감사합니다. 내년에도 잘 부탁드립니다. 새해 복 많이 받으세요!\n엄마 아빠, 언제나 사랑으로 키워 주셔서 감사해요. 앞으로 더 잘할게요. 오래오래 건강하세요.\n친구야 생일 축하해! 오늘 하루는 아무 생각하지 말고 푹 쉬어. 우리가 처음 만난 게 엊그제 같은데 시간 진짜 빠르다 그치? 앞으로도 지금처럼 재밌게 놀자. 조만간 얼굴 보고 밥 한번 먹자, 내가 살게!\n요즘 많이 힘들었지? 그래도 너는 잘하고 있으니까 너무 걱정하지 마. 나는 언제나 네 편이야. 보고 싶다. 춥다고 하니까 옷 따뜻하게 입고 다녀. 밥도 잘 챙겨 먹고!\n너랑 같이 있으면 그냥 웃음이 나와. 함께한 시간들이 나한테는 정말 소중했어. 말로는 잘 못했는데 이렇게 편지로라도 전하고 싶었어. 내 마음 알지? 표현이 서툴러서 미안해.\n선생님, 가르쳐 주신 것들 잊지 않겠습니다. 팀장님, 대리님, 선배님, 올 한 해 정말 수고 많으셨습니다. 원하시는 일 모두 이루시길 바랍니다.\n그리고 이번에 여행 갔을 때 너무 좋았어. 다음에 또 가자! 오늘 눈이 온대. 산타 할아버지가 선물 주고 갔으면 좋겠다 ㅎㅎ 야 근데 이거 내가 만든 거야 ㅋㅋㅋ 어때? 펭귄도 눌러봐, 완전 귀여워!\nMerry Christmas and Happy New Year! Thank you so much. I love you. 2026, 2027 🎄❤️😊✨🎁🎅⛄🥰😂🙏🎉';
+  const JAMO = 'ㄱㄲㄳㄴㄵㄶㄷㄸㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅃㅄㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'; // 메신저가 링크를 자르지 않게 영문과 숫자만
+  // 갈래마다 글자 수: 0 첫 칸(초성 19, 끝 표시, 그 밖의 글자 표시, 줄바꿈, 영문·기호 95, 낱자모 51), 1 중성, 2 종성, 3·4 그 밖의 글자의 앞뒤 바이트
+  const END = 19, OTHER = 20, LINE = 21, SIZE = [168, 21, 28, 256, 256], DEPTH = 5, TOTAL = 65536, MARK = 3844; // 62²
+  const parts = c => {
+    const k = c - 0xAC00;
+    if (k >= 0 && k < 11172) return [Math.floor(k / 588), Math.floor(k / 28) % 21, k % 28];
+    if (c === 10) return [LINE];
+    if (c >= 32 && c < 127) return [c - 10];
+    const j = JAMO.indexOf(String.fromCharCode(c));
+    return j >= 0 ? [117 + j] : [OTHER, c >> 8, c & 255];
+  };
+  function model() { // 앞에 나온 자모 0~5개를 보고 다음 자모의 가능성을 셈한다
+    const seen = new Map(); let past = [];
+    const key = (kind, k) => kind + ':' + past.slice(past.length - k).join();
+    return {
+      odds(kind) {
+        const n = SIZE[kind]; let p = new Array(n).fill(1 / n);
+        for (let k = 0; k <= DEPTH && k <= past.length; k++) {
+          const s = seen.get(key(kind, k)); if (!s) break;
+          const w = s.count.size * .7, sum = s.sum + w;
+          p = p.map(v => v * w / sum);
+          s.count.forEach((c, x) => { p[x] += c / sum; });
+        }
+        const f = p.map(v => 1 + Math.floor(v * (TOTAL - n)));
+        return { f, sum: f.reduce((a, b) => a + b, 0) };
+      },
+      learn(kind, x) {
+        for (let k = 0; k <= DEPTH && k <= past.length; k++) {
+          const id = key(kind, k); let s = seen.get(id);
+          if (!s) seen.set(id, s = { sum: 0, count: new Map() });
+          s.sum++; s.count.set(x, (s.count.get(x) || 0) + 1);
+        }
+        past.push(kind * 256 + x); if (past.length > DEPTH) past.shift();
+      }
+    };
+  }
+  const kinds = q => q[0] === OTHER ? [0, 3, 4] : [0, 1, 2];
+  function trained() {
+    const m = model();
+    for (let i = 0; i < PRIMER.length; i++) { const q = parts(PRIMER.charCodeAt(i)), k = kinds(q); q.forEach((x, j) => m.learn(k[j], x)); }
+    m.learn(0, END);
+    return m;
+  }
+  const check = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1000003; return h % MARK; };
+  return {
+    pack(fields) {
+      const m = trained(); let low = BigInt(0), range = BigInt(1), whole = BigInt(1);
+      const put = (kind, x) => {
+        const { f, sum } = m.odds(kind); let before = 0; for (let i = 0; i < x; i++) before += f[i];
+        low = low * BigInt(sum) + range * BigInt(before); range *= BigInt(f[x]); whole *= BigInt(sum);
+        m.learn(kind, x);
+      };
+      for (const s of fields) {
+        for (let i = 0; i < s.length; i++) { const q = parts(s.charCodeAt(i)), k = kinds(q); q.forEach((x, j) => put(k[j], x)); }
+        put(0, END);
+      }
+      const B = BigInt(62); let n = 0, unit = BigInt(1), v;
+      for (;;) { v = (low * unit + whole - BigInt(1)) / whole; if (v * whole < (low + range) * unit) break; unit *= B; n++; }
+      let out = ''; for (let i = 0; i < n; i++) { out = DIGITS[Number(v % B)] + out; v /= B; }
+      const c = check(fields.join('\0'));
+      return out + DIGITS[Math.floor(c / 62)] + DIGITS[c % 62];
+    },
+    unpack(str, limits) {
+      if (str.length < 3 || str.length > 4000 || /[^0-9A-Za-z]/.test(str)) return null;
+      let code = BigInt(0), unit = BigInt(1);
+      for (const d of str.slice(0, -2)) { code = code * BigInt(62) + BigInt(DIGITS.indexOf(d)); unit *= BigInt(62); }
+      const m = trained(), fields = [];
+      const get = kind => {
+        const { f, sum } = m.odds(kind), at = Number(code * BigInt(sum) / unit); let x = 0, before = 0;
+        while (before + f[x] <= at) before += f[x++];
+        code = code * BigInt(sum) - unit * BigInt(before); unit *= BigInt(f[x]);
+        m.learn(kind, x);
+        return x;
+      };
+      for (const max of limits) {
+        let s = '';
+        for (;;) {
+          const a = get(0); if (a === END) break;
+          if (s.length >= max) return null;
+          s += a < 19 ? String.fromCharCode(0xAC00 + a * 588 + get(1) * 28 + get(2)) : a === LINE ? '\n' : a === OTHER ? String.fromCharCode(get(3) * 256 + get(4)) : a < 117 ? String.fromCharCode(a + 10) : JAMO[a - 117];
+        }
+        fields.push(s);
+      }
+      return check(fields.join('\0')) === DIGITS.indexOf(str[str.length - 2]) * 62 + DIGITS.indexOf(str[str.length - 1]) ? fields : null;
+    }
+  };
+})();
+const LONG = 260; // 편지 부분이 이보다 길면 한글 압축을 쓴다 (링크 전체로는 300자쯤)
 function encode(d) {
+  const plain = encodePlain(d);
+  if (plain.length <= LONG || typeof BigInt === 'undefined') return plain;
+  try {
+    const fields = [d.to, d.from, d.msg], small = hangul.pack(fields), back = hangul.unpack(small, [20, 20, 300]);
+    return back && back.every((s, i) => s === fields[i]) && small.length < plain.length ? '.' + small : plain; // 그대로 풀리는지 확인하고 쓴다
+  } catch { return plain; }
+}
+function encodePlain(d) {
   const bytes = new TextEncoder().encode(JSON.stringify([d.to, d.from, d.msg]));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function decode(str) {
   try {
+    if (str[0] === '.') { const f = hangul.unpack(str.slice(1), [20, 20, 300]); return f && { to: f[0], from: f[1], msg: f[2] }; }
     const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
     const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
     const text = (v, n) => String(v ?? '').slice(0, n);
