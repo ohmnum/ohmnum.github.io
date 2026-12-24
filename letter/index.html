@@ -610,7 +610,7 @@ function snowman(x, z) {
     arpeggio([392, 523, 659, 784], .09);
   });
 }
-// 머리부터 엉덩이까지 한 덩어리로 이어지는 통통한 몸. 얼굴과 배의 흰 털은 무늬로 그린다
+// 머리부터 엉덩이까지 한 덩어리로 이어지는 통통한 몸. 배의 흰 털은 무늬로 그린다
 const plump = (() => {
   const outline = new THREE.SplineCurve([[0, .03], [.17, .045], [.29, .14], [.345, .32], [.32, .5], [.265, .655], [.27, .8], [.235, .95], [.13, 1.06], [0, 1.09]].map(q => new THREE.Vector2(...q))).getSpacedPoints(48);
   outline.forEach(q => q.x = Math.max(0, q.x)); outline[0].x = outline[48].x = 0;
@@ -623,10 +623,9 @@ const plump = (() => {
     const s = (1 - (j + .5) / W) * 48, k = Math.min(47, s | 0), q = outline[k].clone().lerp(outline[k + 1], s - k);
     for (let i = 0; i < W; i++) {
       const turn = ((i + .5) / W - .5) * Math.PI * 2, x = Math.abs(Math.sin(turn) * q.x), front = Math.cos(turn) > 0;
-      const face = Math.min(oval(x, q.y, .095, .865, .125, .125), oval(x, q.y, 0, .775, .19, .1)), belly = oval(x, q.y, 0, .35, .25, .3);
-      const white = front ? soft(Math.min(face, belly), .02) : 0, blush = front ? soft(oval(x, q.y, .168, .795, .04, .03), .04) * .75 : 0;
+      const white = front ? soft(oval(x, q.y, 0, .35, .25, .3), .02) : 0;
       const o = (j * W + i) * 4;
-      [[38, 250, 255], [48, 247, 150], [74, 243, 150]].forEach(([dark, light, pink], n) => { const v = dark + (light - dark) * white; img.data[o + n] = v + (pink - v) * blush; });
+      [[38, 250], [48, 247], [74, 243]].forEach(([dark, light], n) => { img.data[o + n] = dark + (light - dark) * white; });
       img.data[o + 3] = 255;
     }
   }
@@ -640,8 +639,8 @@ function penguin(i, n) {
   const blob = (x, y, z, sx, sy, sz, c, to = body) => { const m = ball(1, c, to, x, y, z, 20); m.scale.set(sx, sy, sz); return m; };
   mesh(plump.geo, plump.skin, body);
   for (const d of [-1, 1]) {
-    blob(d * .1, .875, .232, .036, .042, .022, 0x0b0b12);
-    blob(d * .1 + .012, .892, .252, .012, .013, .007, 0xffffff);
+    ball(.062, 0xffffff, body, d * .085, .9, .205, 20);
+    ball(.033, 0x101018, body, d * .083, .9, .247, 16);
   }
   blob(0, .815, .275, .052, .03, .055, ORANGE);
   blob(0, .13, -.3, .075, .05, .1, NAVY).rotation.x = .5;
